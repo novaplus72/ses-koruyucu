@@ -64,10 +64,12 @@ import com.example.ui.theme.EmeraldSuccessContainer
 fun MainScreen(
     uiState: MainUiState,
     onToggleAutoRestore: (Boolean) -> Unit,
+    onToggleMonitorMedia: (Boolean) -> Unit,
     onSelectDelay: (Int) -> Unit,
     onCancelTimer: () -> Unit,
     onSetRingVolume: (Int) -> Unit,
     onSetNotificationVolume: (Int) -> Unit,
+    onSetMusicVolume: (Int) -> Unit,
     onOpenDndSettings: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -240,16 +242,20 @@ fun MainScreen(
                         totalSeconds = uiState.totalCountdownSeconds,
                         pendingRing = uiState.pendingRingRestore,
                         pendingNotif = uiState.pendingNotifRestore,
+                        pendingMusic = uiState.pendingMusicRestore,
                         onCancelTimer = onCancelTimer,
                     )
                 }
 
-                // Birleşik Zil ve Bildirim Sesi Kartı
+                // Birleşik Zil, Bildirim ve Medya Sesi Kartı
                 item {
                     VolumePanelCard(
                         snapshot = uiState.volumeSnapshot,
+                        monitorMediaEnabled = uiState.monitorMediaEnabled,
+                        onToggleMonitorMedia = onToggleMonitorMedia,
                         onSetRingVolume = onSetRingVolume,
                         onSetNotificationVolume = onSetNotificationVolume,
+                        onSetMusicVolume = onSetMusicVolume,
                     )
                 }
 

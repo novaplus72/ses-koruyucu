@@ -48,6 +48,7 @@ fun CountdownBanner(
     totalSeconds: Int,
     pendingRing: Boolean,
     pendingNotif: Boolean,
+    pendingMusic: Boolean,
     onCancelTimer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -69,10 +70,20 @@ fun CountdownBanner(
             label = "countdown_progress",
         )
 
-        val streamLabel = when {
-            pendingRing && pendingNotif -> stringResource(R.string.countdown_streams_both)
-            pendingRing -> stringResource(R.string.countdown_streams_ring)
-            else -> stringResource(R.string.countdown_streams_notification)
+        val activeLabels = buildList {
+            if (pendingRing) add(stringResource(R.string.countdown_streams_ring))
+            if (pendingNotif) add(stringResource(R.string.countdown_streams_notification))
+            if (pendingMusic) add(stringResource(R.string.countdown_streams_music))
+        }
+        val streamLabel = when (activeLabels.size) {
+            0 -> stringResource(R.string.countdown_streams_ring)
+            1 -> activeLabels.first()
+            2 -> if (pendingRing && pendingNotif) {
+                stringResource(R.string.countdown_streams_both)
+            } else {
+                activeLabels.joinToString(" & ")
+            }
+            else -> stringResource(R.string.countdown_streams_multiple)
         }
 
         Surface(

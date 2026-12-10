@@ -36,13 +36,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Zil (STREAM_RING) ve bildirim (STREAM_NOTIFICATION) seslerini gerçek zamanlı izleyen
- * ön plan servisi (Foreground Service).
- *
- * ContentObserver (Settings.System), BroadcastReceiver (RINGER_MODE_CHANGED,
- * INTERNAL_RINGER_MODE_CHANGED_ACTION, VOLUME_CHANGED_ACTION, STREAM_MUTE_CHANGED_ACTION,
- * INTERRUPTION_FILTER_CHANGED) ve 500ms'lik hafif periyodik denetim ile Android 10-15+
- * sürümlerinde ve tüm OEM arayüzlerinde kesin algılama sağlar.
+ * Zil (STREAM_RING), bildirim (STREAM_NOTIFICATION) ve isteğe bağlı medya (STREAM_MUSIC)
+ * seslerini gerçek zamanlı izleyen ön plan servisi (Foreground Service).
  */
 class VolumeMonitorService : Service() {
 
@@ -95,6 +90,7 @@ class VolumeMonitorService : Service() {
                         autoRestoreEnabled = false,
                         ringIsZero = false,
                         notifIsZero = false,
+                        musicIsZero = false,
                         delaySeconds = prefs.delaySeconds,
                         nowElapsedMs = SystemClock.elapsedRealtime(),
                     )
@@ -135,6 +131,7 @@ class VolumeMonitorService : Service() {
                 stateMachine.cancelManually(
                     ringIsZero = snapshot.isRingZero,
                     notifIsZero = snapshot.isNotificationZero,
+                    musicIsZero = currentPrefs.monitorMediaEnabled && snapshot.isMusicZero,
                 )
                 cancelAlarm()
                 VolumeMonitorStateHolder.update {
@@ -156,6 +153,20 @@ class VolumeMonitorService : Service() {
         }
 
         return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Kullanıcı uygulamayı son uygulamalardan kapatsa bile aktif izleme sürdürülür
+        if (currentPrefs.autoRestoreEnabled) {
+            val restartIntent = Intent(applicationContext, VolumeMonitorService::class.java).apply {
+                action = ACTION_START_MONITORING
+            }
+            try {
+                ContextCompat.startForegroundService(applicationContext, restartIntent)
+            } catch (_: Exception) {
+            }
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
@@ -256,11 +267,13 @@ class VolumeMonitorService : Service() {
     private fun evaluateCurrentAudioState() {
         val snapshot = audioController.readSnapshot()
         val nowElapsed = SystemClock.elapsedRealtime()
+        val effectiveMusicZero = currentPrefs.monitorMediaEnabled && snapshot.isMusicZero
 
         val transition = stateMachine.evaluate(
             autoRestoreEnabled = currentPrefs.autoRestoreEnabled,
             ringIsZero = snapshot.isRingZero,
             notifIsZero = snapshot.isNotificationZero,
+            musicIsZero = effectiveMusicZero,
             delaySeconds = currentPrefs.delaySeconds,
             nowElapsedMs = nowElapsed,
         )
@@ -290,17 +303,22 @@ class VolumeMonitorService : Service() {
                 executeRestore(
                     restoreRing = transition.restoreRing,
                     restoreNotification = transition.restoreNotification,
+                    restoreMusic = transition.restoreMusic,
                 )
             }
 
             is CountdownStateMachine.Transition.None -> Unit
         }
 
-        publishState()
+        publishState(snapshot)
     }
 
-    private fun executeRestore(restoreRing: Boolean, restoreNotification: Boolean) {
-        when (val result = audioController.restoreStreamsToMax(restoreRing, restoreNotification)) {
+    private fun executeRestore(
+        restoreRing: Boolean,
+        restoreNotification: Boolean,
+        restoreMusic: Boolean,
+    ) {
+        when (val result = audioController.restoreStreamsToMax(restoreRing, restoreNotification, restoreMusic)) {
             is RestoreResult.Restored -> {
                 NotificationHelper.showRestoredNotification(this)
                 VolumeMonitorStateHolder.update {
@@ -322,7 +340,11 @@ class VolumeMonitorService : Service() {
 
             is RestoreResult.MissingDndPermission -> {
                 val snapshot = audioController.readSnapshot()
-                stateMachine.suppressWhileZero(snapshot.isRingZero, snapshot.isNotificationZero)
+                stateMachine.suppressWhileZero(
+                    ringIsZero = snapshot.isRingZero,
+                    notifIsZero = snapshot.isNotificationZero,
+                    musicIsZero = currentPrefs.monitorMediaEnabled && snapshot.isMusicZero,
+                )
                 NotificationHelper.showDndPermissionNotification(this)
                 VolumeMonitorStateHolder.update {
                     it.copy(
@@ -343,8 +365,7 @@ class VolumeMonitorService : Service() {
         }
     }
 
-    private fun publishState() {
-        val snapshot = audioController.readSnapshot()
+    private fun publishState(snapshot: com.example.audio.VolumeSnapshot = audioController.readSnapshot()) {
         val now = SystemClock.elapsedRealtime()
         val isActive = stateMachine.activeTargetEndElapsedMs != null
         val remaining = if (isActive) stateMachine.remainingSeconds(now) else 0
@@ -358,10 +379,10 @@ class VolumeMonitorService : Service() {
                 totalCountdownSeconds = stateMachine.totalDurationSeconds,
                 pendingRingRestore = stateMachine.armedForRing,
                 pendingNotifRestore = stateMachine.armedForNotif,
+                pendingMusicRestore = stateMachine.armedForMusic,
             )
         }
 
-        // Bildirim sadece durum veya kalan saniye değiştiğinde güncellenir
         if (lastNotificationActive != isActive || lastNotificationSeconds != remaining) {
             lastNotificationActive = isActive
             lastNotificationSeconds = remaining
@@ -373,7 +394,6 @@ class VolumeMonitorService : Service() {
             try {
                 notificationManager.notify(NotificationHelper.NOTIFICATION_FOREGROUND_ID, updatedNotification)
             } catch (_: SecurityException) {
-                // Bildirim izni yoksa sessizce geç
             }
         }
     }

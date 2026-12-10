@@ -15,6 +15,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 
 data class UserPreferences(
     val autoRestoreEnabled: Boolean = true,
+    val monitorMediaEnabled: Boolean = true,
     val delaySeconds: Int = DEFAULT_DELAY_SECONDS,
 ) {
     companion object {
@@ -26,12 +27,14 @@ class SettingsRepository(private val context: Context) {
 
     private object Keys {
         val AUTO_RESTORE_ENABLED = booleanPreferencesKey("auto_restore_enabled")
+        val MONITOR_MEDIA_ENABLED = booleanPreferencesKey("monitor_media_enabled")
         val DELAY_SECONDS = intPreferencesKey("delay_seconds")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
         UserPreferences(
             autoRestoreEnabled = prefs[Keys.AUTO_RESTORE_ENABLED] ?: true,
+            monitorMediaEnabled = prefs[Keys.MONITOR_MEDIA_ENABLED] ?: true,
             delaySeconds = (prefs[Keys.DELAY_SECONDS] ?: UserPreferences.DEFAULT_DELAY_SECONDS)
                 .coerceIn(MIN_DELAY_SECONDS, MAX_DELAY_SECONDS),
         )
@@ -42,6 +45,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAutoRestoreEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.AUTO_RESTORE_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setMonitorMediaEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.MONITOR_MEDIA_ENABLED] = enabled
         }
     }
 

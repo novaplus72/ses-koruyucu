@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 
 data class MainUiState(
     val autoRestoreEnabled: Boolean = true,
+    val monitorMediaEnabled: Boolean = true,
     val delaySeconds: Int = UserPreferences.DEFAULT_DELAY_SECONDS,
     val volumeSnapshot: VolumeSnapshot = VolumeSnapshot(),
     val isServiceRunning: Boolean = false,
@@ -41,6 +42,7 @@ data class MainUiState(
     val totalCountdownSeconds: Int = UserPreferences.DEFAULT_DELAY_SECONDS,
     val pendingRingRestore: Boolean = false,
     val pendingNotifRestore: Boolean = false,
+    val pendingMusicRestore: Boolean = false,
     val hasNotificationPermission: Boolean = true,
     val isIgnoringBatteryOptimizations: Boolean = false,
     val lastEventMessage: String? = null,
@@ -76,13 +78,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         localSnapshot,
         permissionState,
     ) { prefs, serviceState, liveSnapshot, perms ->
-        val effectiveSnapshot = if (serviceState.isServiceRunning) {
+        // Eski/bayat servis verisinin güncel canlı ses okumasını ezmesini engelle
+        val effectiveSnapshot = if (
+            serviceState.isServiceRunning &&
+            serviceState.volumeSnapshot.capturedAtElapsedMs >= liveSnapshot.capturedAtElapsedMs
+        ) {
             serviceState.volumeSnapshot
         } else {
             liveSnapshot
         }
+
         MainUiState(
             autoRestoreEnabled = prefs.autoRestoreEnabled,
+            monitorMediaEnabled = prefs.monitorMediaEnabled,
             delaySeconds = prefs.delaySeconds,
             volumeSnapshot = effectiveSnapshot,
             isServiceRunning = serviceState.isServiceRunning,
@@ -91,6 +99,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             totalCountdownSeconds = serviceState.totalCountdownSeconds,
             pendingRingRestore = serviceState.pendingRingRestore,
             pendingNotifRestore = serviceState.pendingNotifRestore,
+            pendingMusicRestore = serviceState.pendingMusicRestore,
             hasNotificationPermission = perms.first,
             isIgnoringBatteryOptimizations = perms.second,
             lastEventMessage = serviceState.lastEventMessage,
@@ -114,11 +123,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 startMonitorService()
             }
         }
-        // Ekran açıkken ses seviyelerini her durumda anlık senkronize tut
         viewModelScope.launch {
             while (isActive) {
                 localSnapshot.value = audioController.readSnapshot()
-                delay(500L)
+                delay(350L)
             }
         }
     }
@@ -132,7 +140,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         localSnapshot.value = audioController.readSnapshot()
         permissionState.value = readPermissionFlags()
         if (uiState.value.autoRestoreEnabled) {
-            startMonitorService()
+            startMonitorService(action = VolumeMonitorService.ACTION_REFRESH_STATE)
         }
     }
 
@@ -144,6 +152,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 stopMonitorService()
             }
+        }
+    }
+
+    fun setMonitorMediaEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setMonitorMediaEnabled(enabled)
+            notifyServiceRefresh()
         }
     }
 
@@ -195,28 +210,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         notifyServiceRefresh()
     }
 
+    fun setMusicVolume(volume: Int) {
+        audioController.setStreamVolume(AudioManager.STREAM_MUSIC, volume)
+        localSnapshot.value = audioController.readSnapshot()
+        notifyServiceRefresh()
+    }
+
     fun dismissEventMessage() {
         VolumeMonitorStateHolder.clearEventMessage()
     }
 
     private fun notifyServiceRefresh() {
         if (!uiState.value.autoRestoreEnabled) return
-        val intent = Intent(appContext, VolumeMonitorService::class.java).apply {
-            action = VolumeMonitorService.ACTION_REFRESH_STATE
-        }
-        try {
-            appContext.startService(intent)
-        } catch (_: Exception) {
-            try {
-                ContextCompat.startForegroundService(appContext, intent)
-            } catch (_: Exception) {
-            }
-        }
+        startMonitorService(action = VolumeMonitorService.ACTION_REFRESH_STATE)
     }
 
-    private fun startMonitorService() {
+    private fun startMonitorService(action: String = VolumeMonitorService.ACTION_START_MONITORING) {
         val intent = Intent(appContext, VolumeMonitorService::class.java).apply {
-            action = VolumeMonitorService.ACTION_START_MONITORING
+            this.action = action
         }
         try {
             ContextCompat.startForegroundService(appContext, intent)

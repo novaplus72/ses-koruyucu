@@ -33,12 +33,16 @@
     <string name="countdown_cancel_button">Zamanlayıcıyı Hemen İptal Et</string>
     <string name="countdown_streams_ring">Zil Sesi</string>
     <string name="countdown_streams_notification">Bildirim Sesi</string>
+    <string name="countdown_streams_music">Medya Sesi</string>
     <string name="countdown_streams_both">Zil ve Bildirim Sesi</string>
+    <string name="countdown_streams_multiple">Birden Fazla Ses</string>
 
     <!-- Ses Seviyesi Kartları -->
     <string name="volume_section_title">Ses Seviyeleri</string>
     <string name="ring_volume_label">Zil Sesi</string>
     <string name="notification_volume_label">Bildirim Sesi</string>
+    <string name="music_volume_label">Medya Sesi</string>
+    <string name="media_monitor_toggle">Medyayı İzle</string>
     <string name="volume_steps_format">%1$d/%2$d</string>
     <string name="volume_percent_format">%%%1$d</string>
     <string name="volume_zero_badge">Sessiz (0)</string>

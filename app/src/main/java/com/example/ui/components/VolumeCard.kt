@@ -3,6 +3,7 @@ package com.example.ui.components
 import android.media.AudioManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RingVolume
 import androidx.compose.material3.FilledTonalIconButton
@@ -32,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -43,8 +47,11 @@ import kotlin.math.roundToInt
 @Composable
 fun VolumePanelCard(
     snapshot: VolumeSnapshot,
+    monitorMediaEnabled: Boolean,
+    onToggleMonitorMedia: (Boolean) -> Unit,
     onSetRingVolume: (Int) -> Unit,
     onSetNotificationVolume: (Int) -> Unit,
+    onSetMusicVolume: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ringerLabel = when (snapshot.ringerMode) {
@@ -76,7 +83,7 @@ fun VolumePanelCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -122,6 +129,56 @@ fun VolumePanelCard(
                 testTagPrefix = "notification_volume",
                 onVolumeChange = onSetNotificationVolume,
             )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+            VolumeStreamRow(
+                title = stringResource(R.string.music_volume_label),
+                currentVolume = snapshot.musicVolume,
+                maxVolume = snapshot.musicMaxVolume,
+                percent = snapshot.musicPercent,
+                icon = Icons.Rounded.MusicNote,
+                testTagPrefix = "music_volume",
+                onVolumeChange = onSetMusicVolume,
+                headerExtra = {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (monitorMediaEnabled) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onToggleMonitorMedia(!monitorMediaEnabled) }
+                            .testTag("monitor_media_toggle"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (monitorMediaEnabled) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.media_monitor_toggle),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (monitorMediaEnabled) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                    }
+                },
+            )
         }
     }
 }
@@ -135,6 +192,7 @@ private fun VolumeStreamRow(
     icon: ImageVector,
     testTagPrefix: String,
     onVolumeChange: (Int) -> Unit,
+    headerExtra: (@Composable () -> Unit)? = null,
 ) {
     val isZero = currentVolume <= 0
     val accentColor by animateColorAsState(
@@ -156,7 +214,7 @@ private fun VolumeStreamRow(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("${testTagPrefix}_card"),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -170,13 +228,13 @@ private fun VolumeStreamRow(
                 Surface(
                     shape = RoundedCornerShape(9.dp),
                     color = accentColor.copy(alpha = 0.13f),
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(28.dp),
                 ) {
                     Icon(
                         imageVector = if (isZero) Icons.AutoMirrored.Rounded.VolumeOff else icon,
                         contentDescription = title,
                         tint = accentColor,
-                        modifier = Modifier.padding(6.dp),
+                        modifier = Modifier.padding(5.dp),
                     )
                 }
                 Text(
@@ -184,6 +242,9 @@ private fun VolumeStreamRow(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                if (headerExtra != null) {
+                    headerExtra()
+                }
             }
 
             Row(

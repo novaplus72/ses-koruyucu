@@ -14,6 +14,7 @@ data class MonitorServiceState(
     val totalCountdownSeconds: Int = 300,
     val pendingRingRestore: Boolean = false,
     val pendingNotifRestore: Boolean = false,
+    val pendingMusicRestore: Boolean = false,
     val lastEventMessage: String? = null,
     val lastEventIsError: Boolean = false,
 )

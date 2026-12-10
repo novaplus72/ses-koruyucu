@@ -45,6 +45,7 @@ class CountdownStateMachineTest {
             CountdownStateMachine.Transition.Expired(
                 restoreRing = true,
                 restoreNotification = false,
+                restoreMusic = false,
             ),
             end,
         )
@@ -119,19 +120,55 @@ class CountdownStateMachineTest {
     }
 
     @Test
+    fun `music zero triggers countdown and restores media when enabled`() {
+        val sm = CountdownStateMachine()
+        val started = sm.evaluate(
+            autoRestoreEnabled = true,
+            ringIsZero = false,
+            notifIsZero = false,
+            musicIsZero = true,
+            delaySeconds = 300,
+            nowElapsedMs = 5_000L,
+        )
+        assertTrue(started is CountdownStateMachine.Transition.Started)
+        assertTrue(sm.armedForMusic)
+
+        val expired = sm.evaluate(
+            autoRestoreEnabled = true,
+            ringIsZero = false,
+            notifIsZero = false,
+            musicIsZero = true,
+            delaySeconds = 300,
+            nowElapsedMs = 305_000L,
+        )
+        assertEquals(
+            CountdownStateMachine.Transition.Expired(
+                restoreRing = false,
+                restoreNotification = false,
+                restoreMusic = true,
+            ),
+            expired,
+        )
+    }
+
+    @Test
     fun `volume snapshot treats vibrate and stream mute as zero`() {
         val vibrateSnapshot = com.example.audio.VolumeSnapshot(
             ringVolume = 5,
             ringMaxVolume = 15,
             notificationVolume = 4,
             notificationMaxVolume = 15,
+            musicVolume = 0,
+            musicMaxVolume = 15,
             isRingMuted = false,
             isNotificationMuted = false,
+            isMusicMuted = false,
             ringerMode = android.media.AudioManager.RINGER_MODE_VIBRATE,
         )
         assertTrue(vibrateSnapshot.isRingZero)
         assertEquals(0, vibrateSnapshot.ringPercent)
         assertFalse(vibrateSnapshot.isNotificationZero)
+        assertTrue(vibrateSnapshot.isMusicZero)
 
         val mutedNotifSnapshot = com.example.audio.VolumeSnapshot(
             ringVolume = 8,

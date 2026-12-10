@@ -56,10 +56,12 @@ class MainActivity : ComponentActivity() {
                 MainScreen(
                     uiState = uiState,
                     onToggleAutoRestore = viewModel::setAutoRestoreEnabled,
+                    onToggleMonitorMedia = viewModel::setMonitorMediaEnabled,
                     onSelectDelay = viewModel::setDelaySeconds,
                     onCancelTimer = viewModel::cancelActiveTimer,
                     onSetRingVolume = viewModel::setRingVolume,
                     onSetNotificationVolume = viewModel::setNotificationVolume,
+                    onSetMusicVolume = viewModel::setMusicVolume,
                     onOpenDndSettings = {
                         val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
                         startActivity(intent)
