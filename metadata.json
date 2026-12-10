@@ -1,0 +1,6 @@
+{
+  "name": "Ses Koruyucu",
+  "description": "Zil ve bildirim sesi sıfıra düştüğünde geri sayım başlatarak sesi otomatik olarak maksimum düzeye çıkaran Android uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

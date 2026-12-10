@@ -1,0 +1,95 @@
+<resources>
+    <string name="app_name">Ses Koruyucu</string>
+
+    <!-- Bildirim Kanalları -->
+    <string name="channel_monitor_name">Arka Plan Ses İzleme</string>
+    <string name="channel_monitor_desc">Zil ve bildirim sesinin sıfıra düşüp düşmediğini izleyen kalıcı bildirim.</string>
+    <string name="channel_alert_name">Ses Geri Yükleme Bildirimleri</string>
+    <string name="channel_alert_desc">Ses otomatik olarak maksimuma çıkarıldığında veya izin gerektiğinde gösterilir.</string>
+
+    <!-- Servis Bildirim Metinleri -->
+    <string name="notif_monitoring_title">Ses Koruyucu Aktif</string>
+    <string name="notif_monitoring_body">Zil ve bildirim sesi izleniyor. Ses 0\'a düşerse otomatik yükseltilecek.</string>
+    <string name="notif_countdown_title">Geri Sayım Aktif: %1$s</string>
+    <string name="notif_countdown_body">Ses 0\'a indirildi. %1$s sonra maksimuma çıkacak.</string>
+    <string name="notif_action_cancel">İptal Et</string>
+    <string name="notif_restored_title">Ses Maksimuma Çıkarıldı</string>
+    <string name="notif_restored_body">Zil ve bildirim sesi süre dolduğu için otomatik olarak en yüksek seviyeye getirildi.</string>
+    <string name="notif_dnd_missing_title">Ses Yükseltilemedi (İzin Gerekli)</string>
+    <string name="notif_dnd_missing_body">Sessiz moddan çıkmak için Rahatsız Etmeyin erişimini etkinleştirin.</string>
+    <string name="notif_boot_restart_title">Ses Koruyucu\'yu Başlatın</string>
+    <string name="notif_boot_restart_body">Cihaz yeniden başlatıldı. Arka plan ses izlemeyi etkinleştirmek için dokunun.</string>
+
+    <!-- Ana Ekran ve Kontrol Metinleri -->
+    <string name="status_monitoring_active">Aktif</string>
+    <string name="status_monitoring_paused">Kapalı</string>
+    <string name="auto_restore_title">Otomatik Ses Geri Yükleme</string>
+    <string name="auto_restore_subtitle">Ses 0\'a düştüğünde sayaç başlatır, süre sonunda maksimuma çıkarır.</string>
+    <string name="idle_banner_active">Zil ve bildirim sesi arka planda izleniyor</string>
+    <string name="idle_banner_disabled">Otomatik koruma şu anda devre dışı</string>
+
+    <!-- Canlı Geri Sayım -->
+    <string name="countdown_message_format">Ses 0\'a indirildi. %1$s sonra maksimuma çıkacak</string>
+    <string name="countdown_cancel_button">Zamanlayıcıyı Hemen İptal Et</string>
+    <string name="countdown_streams_ring">Zil Sesi</string>
+    <string name="countdown_streams_notification">Bildirim Sesi</string>
+    <string name="countdown_streams_both">Zil ve Bildirim Sesi</string>
+
+    <!-- Ses Seviyesi Kartları -->
+    <string name="volume_section_title">Ses Seviyeleri</string>
+    <string name="ring_volume_label">Zil Sesi</string>
+    <string name="notification_volume_label">Bildirim Sesi</string>
+    <string name="volume_steps_format">%1$d/%2$d</string>
+    <string name="volume_percent_format">%%%1$d</string>
+    <string name="volume_zero_badge">Sessiz (0)</string>
+    <string name="volume_set_zero">Sıfırla</string>
+    <string name="volume_set_max">Maks</string>
+    <string name="ringer_mode_label">%1$s</string>
+    <string name="ringer_mode_normal">Normal Mod</string>
+    <string name="ringer_mode_vibrate">Titreşim</string>
+    <string name="ringer_mode_silent">Sessiz Mod</string>
+
+    <!-- Gecikme Süresi Ayarları -->
+    <string name="delay_section_title">Geri Sayım Süresi</string>
+    <string name="delay_section_subtitle">Ses 0\'a indikten sonra beklenecek süre</string>
+    <string name="delay_current_format">%1$s</string>
+    <string name="delay_custom_button">Özel</string>
+    <string name="delay_custom_dialog_title">Özel Gecikme Süresi</string>
+    <string name="delay_custom_minutes_label">Dakika</string>
+    <string name="delay_custom_seconds_label">Saniye</string>
+    <string name="dialog_apply">Uygula</string>
+    <string name="dialog_cancel">Vazgeç</string>
+
+    <!-- İzinler ve Durum Kartları -->
+    <string name="permissions_section_title">İzinler ve Sistem Durumu</string>
+    <string name="permissions_all_ready">Tüm izinler hazır</string>
+    <string name="permissions_missing_count">%1$d izin bekliyor</string>
+    <string name="permission_granted">Hazır</string>
+    <string name="permission_required">Gerekli</string>
+    <string name="permission_recommended">Önerilen</string>
+
+    <string name="perm_dnd_title">Rahatsız Etmeyin Erişimi</string>
+    <string name="perm_dnd_desc">Sessiz moddan çıkıp sesi yükseltmek için gereklidir.</string>
+    <string name="perm_dnd_action">Aç</string>
+
+    <string name="perm_notif_title">Bildirim İzni</string>
+    <string name="perm_notif_desc">Arka plan servisi ve geri sayım uyarısı için gereklidir.</string>
+    <string name="perm_notif_action">İzin Ver</string>
+
+    <string name="perm_battery_title">Pil Optimizasyonu</string>
+    <string name="perm_battery_desc">Arka planda kesintisiz izleme için kısıtlamayı kaldırın.</string>
+    <string name="perm_battery_action">Ayarlar</string>
+    <string name="perm_battery_granted_desc">Pil kısıtlaması devre dışı.</string>
+
+    <!-- Kurulum Talimatları -->
+    <string name="setup_guide_title">Kurulum ve Arka Plan Rehberi</string>
+    <string name="setup_guide_button">Rehber</string>
+    <string name="setup_step_1_title">1. Rahatsız Etmeyin Erişimini Verin</string>
+    <string name="setup_step_1_desc">Ayarlar açıldığında listeden Ses Koruyucu\'yu seçip anahtarı açık konuma getirin.</string>
+    <string name="setup_step_2_title">2. Bildirim İznini Onaylayın</string>
+    <string name="setup_step_2_desc">Android 13 ve üzeri sürümlerde kalıcı servis bildirimi ve geri sayım uyarıları için bildirim iznine izin verin.</string>
+    <string name="setup_step_3_title">3. Pil Kısıtlamasını Kaldırın</string>
+    <string name="setup_step_3_desc">Pil Ayarları\'ndan Ses Koruyucu için "Kısıtlama Yok" veya "Optimize Etme" seçeneğini işaretleyin. Xiaomi, Samsung veya Huawei cihazlarda Otomatik Başlatma iznini de açmanız önerilir.</string>
+    <string name="setup_step_4_title">4. Güvenli İptal Mekanizması</string>
+    <string name="setup_step_4_desc">Süre dolmadan ses tuşlarıyla sesi 0\'ın üzerine çıkarırsanız veya iptal butonuna dokunursanız zamanlayıcı durdurulur.</string>
+</resources>
