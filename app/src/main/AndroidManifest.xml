@@ -52,6 +52,13 @@
                 android:value="Monitors ringer and notification volume streams continuously and automatically restores volume to maximum after a user-configured delay when muted." />
         </service>
 
+        <!-- Ses değişikliklerinde ve periyodik bakımda servisi uyandıran JobScheduler servisi -->
+        <service
+            android:name=".service.VolumeWatchdogJobService"
+            android:enabled="true"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- AlarmManager üzerinden Doze modunda bile zamanlayıcıyı tetikleyen alıcı -->
         <receiver
             android:name=".receiver.VolumeAlarmReceiver"

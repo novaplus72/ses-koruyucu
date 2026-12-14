@@ -1,8 +1,6 @@
 package com.example.service
 
-import android.app.AlarmManager
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -22,9 +20,9 @@ import androidx.core.content.ContextCompat
 import com.example.audio.AudioController
 import com.example.audio.CountdownStateMachine
 import com.example.audio.RestoreResult
+import com.example.data.ActiveCountdownState
 import com.example.data.SettingsRepository
 import com.example.data.UserPreferences
-import com.example.receiver.VolumeAlarmReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,7 +35,10 @@ import kotlinx.coroutines.launch
 
 /**
  * Zil (STREAM_RING), bildirim (STREAM_NOTIFICATION) ve isteğe bağlı medya (STREAM_MUSIC)
- * seslerini gerçek zamanlı izleyen ön plan servisi (Foreground Service).
+ * seslerini olay tabanlı (event-driven) izleyen ön plan servisi.
+ *
+ * Boştayken sürekli döngü çalıştırmaz; yalnızca sistem ses olaylarını dinler.
+ * Geri sayım aktif olduğunda 1 saniyelik sayaç ve AlarmManager.setAlarmClock ile çalışır.
  */
 class VolumeMonitorService : Service() {
 
@@ -45,13 +46,13 @@ class VolumeMonitorService : Service() {
 
     private lateinit var audioController: AudioController
     private lateinit var settingsRepository: SettingsRepository
-    private lateinit var alarmManager: AlarmManager
     private lateinit var notificationManager: NotificationManager
 
     private val stateMachine = CountdownStateMachine()
     private var currentPrefs = UserPreferences()
-    private var monitorLoopJob: Job? = null
+    private var countdownTickerJob: Job? = null
     private var isReceiversRegistered = false
+    private var isInitializedFromStorage = false
     private var lastNotificationSeconds: Int = -1
     private var lastNotificationActive: Boolean? = null
 
@@ -74,18 +75,21 @@ class VolumeMonitorService : Service() {
         super.onCreate()
         audioController = AudioController(this)
         settingsRepository = SettingsRepository(this)
-        alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         NotificationHelper.createChannels(this)
 
         serviceScope.launch {
+            restorePersistedCountdownIfNeeded()
+            isInitializedFromStorage = true
+
             settingsRepository.preferencesFlow.collectLatest { prefs ->
                 val delayChanged = prefs.delaySeconds != currentPrefs.delaySeconds
                 currentPrefs = prefs
                 if (!prefs.autoRestoreEnabled) {
-                    cancelAlarm()
-                    stopMonitorLoop()
+                    AlarmScheduler.cancelAlarm(this@VolumeMonitorService)
+                    JobSchedulerHelper.cancelAll(this@VolumeMonitorService)
+                    stopCountdownTicker()
                     stateMachine.evaluate(
                         autoRestoreEnabled = false,
                         ringIsZero = false,
@@ -94,19 +98,22 @@ class VolumeMonitorService : Service() {
                         delaySeconds = prefs.delaySeconds,
                         nowElapsedMs = SystemClock.elapsedRealtime(),
                     )
+                    settingsRepository.clearActiveCountdown()
                     publishState()
                     stopForegroundAndSelf()
                 } else {
+                    JobSchedulerHelper.ensureScheduled(this@VolumeMonitorService, enabled = true)
                     if (delayChanged && stateMachine.activeTargetEndElapsedMs != null) {
+                        val nowElapsed = SystemClock.elapsedRealtime()
                         val newTarget = stateMachine.rescheduleIfActive(
                             newDelaySeconds = prefs.delaySeconds,
-                            nowElapsedMs = SystemClock.elapsedRealtime(),
+                            nowElapsedMs = nowElapsed,
                         )
                         if (newTarget != null) {
-                            scheduleWakeupAlarm(newTarget)
+                            AlarmScheduler.scheduleAlarmClock(this@VolumeMonitorService, newTarget)
+                            persistCountdownSnapshot(nowElapsed)
                         }
                     }
-                    startMonitorLoop()
                     evaluateCurrentAudioState()
                 }
             }
@@ -116,12 +123,13 @@ class VolumeMonitorService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startAsForeground()
         registerSystemObservers()
-        startMonitorLoop()
 
         when (intent?.action) {
             ACTION_STOP_MONITORING -> {
-                cancelAlarm()
-                stopMonitorLoop()
+                AlarmScheduler.cancelAlarm(this)
+                JobSchedulerHelper.cancelAll(this)
+                stopCountdownTicker()
+                serviceScope.launch { settingsRepository.clearActiveCountdown() }
                 stopForegroundAndSelf()
                 return START_NOT_STICKY
             }
@@ -133,17 +141,53 @@ class VolumeMonitorService : Service() {
                     notifIsZero = snapshot.isNotificationZero,
                     musicIsZero = currentPrefs.monitorMediaEnabled && snapshot.isMusicZero,
                 )
-                cancelAlarm()
+                stopCountdownTicker()
+                AlarmScheduler.cancelAlarm(this)
+                serviceScope.launch { settingsRepository.clearActiveCountdown() }
                 VolumeMonitorStateHolder.update {
                     it.copy(
                         lastEventMessage = "Zamanlayıcı kullanıcı tarafından iptal edildi.",
                         lastEventIsError = false,
                     )
                 }
-                publishState()
+                publishState(snapshot)
             }
 
-            ACTION_EXECUTE_RESTORE, ACTION_REFRESH_STATE -> {
+            ACTION_EXECUTE_RESTORE -> {
+                val fromAlarm = intent.getBooleanExtra(EXTRA_FROM_ALARM, false)
+                serviceScope.launch {
+                    if (!isInitializedFromStorage) {
+                        currentPrefs = settingsRepository.getPreferences()
+                        restorePersistedCountdownIfNeeded()
+                        isInitializedFromStorage = true
+                    }
+                    if (!currentPrefs.autoRestoreEnabled) {
+                        stopForegroundAndSelf()
+                        return@launch
+                    }
+                    if (fromAlarm && stateMachine.activeTargetEndElapsedMs == null) {
+                        // Süreç alarm gelmeden önce öldürülmüşse kayıtlı veya aktif sıfır akışlarını geri yükle
+                        val saved = settingsRepository.getActiveCountdown()
+                        val snapshot = audioController.readSnapshot()
+                        val restoreRing = if (saved.isActive) saved.armedRing else snapshot.isRingZero
+                        val restoreNotif = if (saved.isActive) saved.armedNotif else snapshot.isNotificationZero
+                        val restoreMusic = if (saved.isActive) {
+                            saved.armedMusic
+                        } else {
+                            currentPrefs.monitorMediaEnabled && snapshot.isMusicZero
+                        }
+                        AlarmScheduler.cancelAlarm(this@VolumeMonitorService)
+                        settingsRepository.clearActiveCountdown()
+                        executeRestore(restoreRing, restoreNotif, restoreMusic)
+                        publishState(audioController.readSnapshot())
+                    } else {
+                        evaluateCurrentAudioState()
+                    }
+                }
+            }
+
+            ACTION_REFRESH_STATE, ACTION_START_MONITORING, null -> {
+                JobSchedulerHelper.ensureScheduled(this, currentPrefs.autoRestoreEnabled)
                 evaluateCurrentAudioState()
             }
 
@@ -156,8 +200,8 @@ class VolumeMonitorService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Kullanıcı uygulamayı son uygulamalardan kapatsa bile aktif izleme sürdürülür
         if (currentPrefs.autoRestoreEnabled) {
+            JobSchedulerHelper.ensureScheduled(applicationContext, enabled = true)
             val restartIntent = Intent(applicationContext, VolumeMonitorService::class.java).apply {
                 action = ACTION_START_MONITORING
             }
@@ -171,8 +215,8 @@ class VolumeMonitorService : Service() {
 
     override fun onDestroy() {
         unregisterSystemObservers()
-        cancelAlarm()
-        stopMonitorLoop()
+        stopCountdownTicker()
+        // Not: Kullanıcı kapatmadığı sürece aktif AlarmClock iptal edilmez; servis yeniden başlatılabilir
         VolumeMonitorStateHolder.update {
             it.copy(
                 isServiceRunning = false,
@@ -185,6 +229,27 @@ class VolumeMonitorService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private suspend fun restorePersistedCountdownIfNeeded() {
+        val saved = settingsRepository.getActiveCountdown()
+        if (saved.isActive) {
+            stateMachine.restoreFromPersisted(
+                saved = saved,
+                nowWallMs = System.currentTimeMillis(),
+                nowElapsedMs = SystemClock.elapsedRealtime(),
+            )
+        }
+    }
+
+    private fun persistCountdownSnapshot(nowElapsed: Long) {
+        val export = stateMachine.exportActiveState(
+            nowWallMs = System.currentTimeMillis(),
+            nowElapsedMs = nowElapsed,
+        ) ?: return
+        serviceScope.launch {
+            settingsRepository.saveActiveCountdown(export)
+        }
+    }
 
     private fun startAsForeground() {
         val remaining = stateMachine.remainingSeconds(SystemClock.elapsedRealtime())
@@ -249,19 +314,24 @@ class VolumeMonitorService : Service() {
         isReceiversRegistered = false
     }
 
-    private fun startMonitorLoop() {
-        if (monitorLoopJob?.isActive == true) return
-        monitorLoopJob = serviceScope.launch {
-            while (isActive) {
+    /**
+     * Yalnızca aktif bir geri sayım varken saniyelik bildirim/arayüz güncellemesi yapar;
+     * geri sayım bittiğinde veya iptal edildiğinde durur (sıfır boşta bekleme yükü).
+     */
+    private fun ensureCountdownTickerRunning() {
+        if (countdownTickerJob?.isActive == true) return
+        countdownTickerJob = serviceScope.launch {
+            while (isActive && stateMachine.activeTargetEndElapsedMs != null) {
+                delay(1000L)
                 evaluateCurrentAudioState()
-                delay(500L)
             }
+            countdownTickerJob = null
         }
     }
 
-    private fun stopMonitorLoop() {
-        monitorLoopJob?.cancel()
-        monitorLoopJob = null
+    private fun stopCountdownTicker() {
+        countdownTickerJob?.cancel()
+        countdownTickerJob = null
     }
 
     private fun evaluateCurrentAudioState() {
@@ -280,12 +350,16 @@ class VolumeMonitorService : Service() {
 
         when (transition) {
             is CountdownStateMachine.Transition.Started -> {
-                scheduleWakeupAlarm(transition.targetEndElapsedMs)
+                AlarmScheduler.scheduleAlarmClock(this, transition.targetEndElapsedMs)
+                persistCountdownSnapshot(nowElapsed)
+                ensureCountdownTickerRunning()
                 VolumeMonitorStateHolder.clearEventMessage()
             }
 
             is CountdownStateMachine.Transition.CancelledByVolumeRaise -> {
-                cancelAlarm()
+                stopCountdownTicker()
+                AlarmScheduler.cancelAlarm(this)
+                serviceScope.launch { settingsRepository.clearActiveCountdown() }
                 VolumeMonitorStateHolder.update {
                     it.copy(
                         lastEventMessage = "Ses manuel olarak artırıldığı için geri sayım iptal edildi.",
@@ -295,11 +369,15 @@ class VolumeMonitorService : Service() {
             }
 
             is CountdownStateMachine.Transition.CancelledByDisable -> {
-                cancelAlarm()
+                stopCountdownTicker()
+                AlarmScheduler.cancelAlarm(this)
+                serviceScope.launch { settingsRepository.clearActiveCountdown() }
             }
 
             is CountdownStateMachine.Transition.Expired -> {
-                cancelAlarm()
+                stopCountdownTicker()
+                AlarmScheduler.cancelAlarm(this)
+                serviceScope.launch { settingsRepository.clearActiveCountdown() }
                 executeRestore(
                     restoreRing = transition.restoreRing,
                     restoreNotification = transition.restoreNotification,
@@ -307,7 +385,13 @@ class VolumeMonitorService : Service() {
                 )
             }
 
-            is CountdownStateMachine.Transition.None -> Unit
+            is CountdownStateMachine.Transition.None -> {
+                if (stateMachine.activeTargetEndElapsedMs != null) {
+                    ensureCountdownTickerRunning()
+                } else {
+                    stopCountdownTicker()
+                }
+            }
         }
 
         publishState(snapshot)
@@ -398,43 +482,6 @@ class VolumeMonitorService : Service() {
         }
     }
 
-    private fun scheduleWakeupAlarm(targetElapsedMs: Long) {
-        val pendingIntent = alarmPendingIntent()
-        val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            alarmManager.canScheduleExactAlarms()
-        } else {
-            true
-        }
-
-        if (canExact) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                targetElapsedMs,
-                pendingIntent,
-            )
-        } else {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                targetElapsedMs,
-                pendingIntent,
-            )
-        }
-    }
-
-    private fun cancelAlarm() {
-        alarmManager.cancel(alarmPendingIntent())
-    }
-
-    private fun alarmPendingIntent(): PendingIntent {
-        val intent = Intent(this, VolumeAlarmReceiver::class.java)
-        return PendingIntent.getBroadcast(
-            this,
-            ALARM_REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
-
     private fun stopForegroundAndSelf() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -446,10 +493,10 @@ class VolumeMonitorService : Service() {
         const val ACTION_CANCEL_TIMER = "com.example.action.CANCEL_TIMER"
         const val ACTION_EXECUTE_RESTORE = "com.example.action.EXECUTE_RESTORE"
         const val ACTION_REFRESH_STATE = "com.example.action.REFRESH_STATE"
+        const val EXTRA_FROM_ALARM = "extra_from_alarm"
 
         private const val ACTION_VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
         private const val ACTION_STREAM_MUTE_CHANGED = "android.media.STREAM_MUTE_CHANGED_ACTION"
         private const val ACTION_INTERNAL_RINGER_MODE_CHANGED = "android.media.INTERNAL_RINGER_MODE_CHANGED_ACTION"
-        private const val ALARM_REQUEST_CODE = 4201
     }
 }

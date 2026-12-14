@@ -1,5 +1,7 @@
 package com.example.audio
 
+import com.example.data.ActiveCountdownState
+
 /**
  * Zil, bildirim ve isteğe bağlı medya sesi geri sayım durumunu yöneten saf durum makinesi.
  * Zamanlayıcının ne zaman başlayacağını, iptal edileceğini veya tetikleneceğini belirler.
@@ -149,6 +151,37 @@ class CountdownStateMachine {
         val target = activeTargetEndElapsedMs ?: return 0
         val diffMs = (target - nowElapsedMs).coerceAtLeast(0L)
         return ((diffMs + 999L) / 1000L).toInt()
+    }
+
+    /**
+     * Süreç sistem tarafından sonlandırılıp yeniden başlatıldığında kayıtlı geri sayımı yükler.
+     */
+    fun restoreFromPersisted(
+        saved: ActiveCountdownState,
+        nowWallMs: Long,
+        nowElapsedMs: Long,
+    ): Boolean {
+        if (!saved.isActive) return false
+        val maxWindowMs = saved.totalDurationSeconds.coerceAtLeast(1) * 1000L
+        val remainingMs = (saved.targetEndWallMs - nowWallMs).coerceIn(0L, maxWindowMs)
+        activeTargetEndElapsedMs = nowElapsedMs + remainingMs
+        totalDurationSeconds = saved.totalDurationSeconds.coerceAtLeast(1)
+        armedForRing = saved.armedRing
+        armedForNotif = saved.armedNotif
+        armedForMusic = saved.armedMusic
+        return true
+    }
+
+    fun exportActiveState(nowWallMs: Long, nowElapsedMs: Long): ActiveCountdownState? {
+        val targetElapsed = activeTargetEndElapsedMs ?: return null
+        val remainingMs = (targetElapsed - nowElapsedMs).coerceAtLeast(0L)
+        return ActiveCountdownState(
+            targetEndWallMs = nowWallMs + remainingMs,
+            totalDurationSeconds = totalDurationSeconds,
+            armedRing = armedForRing,
+            armedNotif = armedForNotif,
+            armedMusic = armedForMusic,
+        )
     }
 
     private fun resetAll() {

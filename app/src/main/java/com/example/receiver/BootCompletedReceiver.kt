@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.example.data.SettingsRepository
+import com.example.service.JobSchedulerHelper
 import com.example.service.NotificationHelper
 import com.example.service.VolumeMonitorService
 import kotlinx.coroutines.CoroutineScope
@@ -13,7 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Cihaz yeniden başlatıldığında kullanıcı ayarı aktifse izleme servisini başlatır.
+ * Cihaz yeniden başlatıldığında kullanıcı ayarı aktifse JobScheduler görevlerini
+ * ve izleme servisini başlatır.
  * Android 15+ arka plan ön plan servisi kısıtlamalarına takılırsa kullanıcıya bildirim gösterir.
  */
 class BootCompletedReceiver : BroadcastReceiver() {
@@ -31,6 +33,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
             try {
                 val prefs = SettingsRepository(context).getPreferences()
                 if (prefs.autoRestoreEnabled) {
+                    JobSchedulerHelper.ensureScheduled(context, enabled = true)
                     val serviceIntent = Intent(context, VolumeMonitorService::class.java).apply {
                         this.action = VolumeMonitorService.ACTION_START_MONITORING
                     }

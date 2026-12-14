@@ -183,4 +183,31 @@ class CountdownStateMachineTest {
         assertTrue(mutedNotifSnapshot.isNotificationZero)
         assertEquals(0, mutedNotifSnapshot.notificationPercent)
     }
+
+    @Test
+    fun `persisted countdown state restores remaining time accurately`() {
+        val sm = CountdownStateMachine()
+        sm.evaluate(
+            autoRestoreEnabled = true,
+            ringIsZero = true,
+            notifIsZero = false,
+            musicIsZero = true,
+            delaySeconds = 300,
+            nowElapsedMs = 1_000L,
+        )
+        val exported = sm.exportActiveState(nowWallMs = 1_000_000L, nowElapsedMs = 1_000L)
+        assertTrue(exported != null && exported.isActive)
+
+        val restoredSm = CountdownStateMachine()
+        val restored = restoredSm.restoreFromPersisted(
+            saved = exported!!,
+            nowWallMs = 1_120_000L, // 120 saniye geçmiş
+            nowElapsedMs = 50_000L,
+        )
+        assertTrue(restored)
+        assertEquals(180, restoredSm.remainingSeconds(50_000L))
+        assertTrue(restoredSm.armedForRing)
+        assertFalse(restoredSm.armedForNotif)
+        assertTrue(restoredSm.armedForMusic)
+    }
 }

@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.MainScreen
 import com.example.ui.MainViewModel
 import com.example.ui.theme.SesKoruyucuTheme
+import com.example.util.OemBackgroundHelper
 
 class MainActivity : ComponentActivity() {
 
@@ -74,6 +75,9 @@ class MainActivity : ComponentActivity() {
                     onOpenBatterySettings = {
                         val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
                         startActivity(intent)
+                    },
+                    onOpenAutoStartSettings = {
+                        OemBackgroundHelper.openAutoStartOrAppBatterySettings(this)
                     },
                     onDismissEventMessage = viewModel::dismissEventMessage,
                 )

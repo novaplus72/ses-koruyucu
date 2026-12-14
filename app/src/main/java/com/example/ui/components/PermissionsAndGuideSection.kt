@@ -339,6 +339,7 @@ private fun PermissionCompactRow(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupGuideBottomSheet(
+    onOpenAutoStartSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -373,6 +374,25 @@ fun SetupGuideBottomSheet(
                 title = stringResource(R.string.setup_step_3_title),
                 body = stringResource(R.string.setup_step_3_desc),
             )
+            FilledTonalButton(
+                onClick = onOpenAutoStartSettings,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("oem_autostart_settings_button"),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.BatteryChargingFull,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.perm_autostart_action),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
             GuideStepItem(
                 title = stringResource(R.string.setup_step_4_title),
                 body = stringResource(R.string.setup_step_4_desc),

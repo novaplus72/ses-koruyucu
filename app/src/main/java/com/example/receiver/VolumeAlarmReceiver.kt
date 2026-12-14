@@ -6,29 +6,64 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.example.audio.AudioController
 import com.example.audio.RestoreResult
+import com.example.data.SettingsRepository
 import com.example.service.NotificationHelper
 import com.example.service.VolumeMonitorService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
- * AlarmManager tetiklendiğinde Doze modunda bile ön plan servisine
- * geri sayım süresinin dolduğunu iletir.
+ * AlarmClock / AlarmManager tetiklendiğinde Doze modunda bile ön plan servisine
+ * geri sayım süresinin dolduğunu iletir. Ön plan servisi başlatılamazsa doğrudan geri yükler.
  */
 class VolumeAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val serviceIntent = Intent(context, VolumeMonitorService::class.java).apply {
             action = VolumeMonitorService.ACTION_EXECUTE_RESTORE
+            putExtra(VolumeMonitorService.EXTRA_FROM_ALARM, true)
         }
         try {
             ContextCompat.startForegroundService(context, serviceIntent)
+            return
         } catch (_: Exception) {
-            // Ön plan servisi başlatılamazsa doğrudan ses geri yüklemeyi dene
-            val result = AudioController(context).restoreStreamsToMax(
-                restoreRing = true,
-                restoreNotification = true,
-            )
-            if (result is RestoreResult.Restored) {
-                NotificationHelper.createChannels(context)
-                NotificationHelper.showRestoredNotification(context)
+        }
+
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val repo = SettingsRepository(context)
+                val prefs = repo.getPreferences()
+                if (!prefs.autoRestoreEnabled) return@launch
+
+                val saved = repo.getActiveCountdown()
+                val audioController = AudioController(context)
+                val snapshot = audioController.readSnapshot()
+                val restoreRing = if (saved.isActive) saved.armedRing else snapshot.isRingZero
+                val restoreNotif = if (saved.isActive) saved.armedNotif else snapshot.isNotificationZero
+                val restoreMusic = if (saved.isActive) {
+                    saved.armedMusic
+                } else {
+                    prefs.monitorMediaEnabled && snapshot.isMusicZero
+                }
+
+                repo.clearActiveCountdown()
+
+                when (audioController.restoreStreamsToMax(restoreRing, restoreNotif, restoreMusic)) {
+                    is RestoreResult.Restored -> {
+                        NotificationHelper.createChannels(context)
+                        NotificationHelper.showRestoredNotification(context)
+                    }
+
+                    is RestoreResult.MissingDndPermission -> {
+                        NotificationHelper.createChannels(context)
+                        NotificationHelper.showDndPermissionNotification(context)
+                    }
+
+                    else -> Unit
+                }
+            } finally {
+                pendingResult.finish()
             }
         }
     }

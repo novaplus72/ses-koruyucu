@@ -84,6 +84,7 @@
     <string name="perm_battery_desc">Arka planda kesintisiz izleme için kısıtlamayı kaldırın.</string>
     <string name="perm_battery_action">Ayarlar</string>
     <string name="perm_battery_granted_desc">Pil kısıtlaması devre dışı.</string>
+    <string name="perm_autostart_action">Cihaz Otomatik Başlatma Ayarı</string>
 
     <!-- Kurulum Talimatları -->
     <string name="setup_guide_title">Kurulum ve Arka Plan Rehberi</string>
@@ -92,8 +93,8 @@
     <string name="setup_step_1_desc">Ayarlar açıldığında listeden Ses Koruyucu\'yu seçip anahtarı açık konuma getirin.</string>
     <string name="setup_step_2_title">2. Bildirim İznini Onaylayın</string>
     <string name="setup_step_2_desc">Android 13 ve üzeri sürümlerde kalıcı servis bildirimi ve geri sayım uyarıları için bildirim iznine izin verin.</string>
-    <string name="setup_step_3_title">3. Pil Kısıtlamasını Kaldırın</string>
-    <string name="setup_step_3_desc">Pil Ayarları\'ndan Ses Koruyucu için "Kısıtlama Yok" veya "Optimize Etme" seçeneğini işaretleyin. Xiaomi, Samsung veya Huawei cihazlarda Otomatik Başlatma iznini de açmanız önerilir.</string>
+    <string name="setup_step_3_title">3. Pil ve Otomatik Başlatma Ayarları</string>
+    <string name="setup_step_3_desc">Uygulama olay tabanlı çalıştığı için boştayken pil tüketmez ve geri sayımlarda yüksek öncelikli alarm kullanır. Yine de Xiaomi, Samsung, Oppo veya Huawei cihazlarda Pil\'i "Kısıtlama Yok" yapmanız ve Otomatik Başlatma iznini açmanız önerilir.</string>
     <string name="setup_step_4_title">4. Güvenli İptal Mekanizması</string>
     <string name="setup_step_4_desc">Süre dolmadan ses tuşlarıyla sesi 0\'ın üzerine çıkarırsanız veya iptal butonuna dokunursanız zamanlayıcı durdurulur.</string>
 </resources>

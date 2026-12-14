@@ -20,6 +20,7 @@ import com.example.audio.AudioController
 import com.example.audio.VolumeSnapshot
 import com.example.data.SettingsRepository
 import com.example.data.UserPreferences
+import com.example.service.JobSchedulerHelper
 import com.example.service.VolumeMonitorService
 import com.example.service.VolumeMonitorStateHolder
 import kotlinx.coroutines.delay
@@ -119,6 +120,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         registerLocalObservers()
         viewModelScope.launch {
             val prefs = settingsRepository.getPreferences()
+            JobSchedulerHelper.ensureScheduled(appContext, prefs.autoRestoreEnabled)
             if (prefs.autoRestoreEnabled) {
                 startMonitorService()
             }
@@ -139,7 +141,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshSystemStatus() {
         localSnapshot.value = audioController.readSnapshot()
         permissionState.value = readPermissionFlags()
-        if (uiState.value.autoRestoreEnabled) {
+        val enabled = uiState.value.autoRestoreEnabled
+        JobSchedulerHelper.ensureScheduled(appContext, enabled)
+        if (enabled) {
             startMonitorService(action = VolumeMonitorService.ACTION_REFRESH_STATE)
         }
     }
@@ -147,6 +151,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAutoRestoreEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setAutoRestoreEnabled(enabled)
+            JobSchedulerHelper.ensureScheduled(appContext, enabled)
             if (enabled) {
                 startMonitorService()
             } else {

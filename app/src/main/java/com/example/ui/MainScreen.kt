@@ -73,6 +73,7 @@ fun MainScreen(
     onOpenDndSettings: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenBatterySettings: () -> Unit,
+    onOpenAutoStartSettings: () -> Unit,
     onDismissEventMessage: () -> Unit,
 ) {
     var showGuideSheet by remember { mutableStateOf(false) }
@@ -285,7 +286,10 @@ fun MainScreen(
     }
 
     if (showGuideSheet) {
-        SetupGuideBottomSheet(onDismiss = { showGuideSheet = false })
+        SetupGuideBottomSheet(
+            onOpenAutoStartSettings = onOpenAutoStartSettings,
+            onDismiss = { showGuideSheet = false },
+        )
     }
 }
 
