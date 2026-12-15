@@ -3,8 +3,9 @@ package com.example.audio
 import com.example.data.ActiveCountdownState
 
 /**
- * Zil, bildirim ve isteğe bağlı medya sesi geri sayım durumunu yöneten saf durum makinesi.
- * Zamanlayıcının ne zaman başlayacağını, iptal edileceğini veya tetikleneceğini belirler.
+ * Zil, bildirim, alarm ve isteğe bağlı medya sesi geri sayım durumunu yöneten saf durum makinesi.
+ * Ses düzeyi %85 eşiğinin altına düştüğünde zamanlayıcının ne zaman başlayacağını,
+ * iptal edileceğini veya tetikleneceğini belirler.
  */
 class CountdownStateMachine {
 
@@ -23,9 +24,13 @@ class CountdownStateMachine {
     var armedForMusic: Boolean = false
         private set
 
-    private var suppressedRingZero: Boolean = false
-    private var suppressedNotifZero: Boolean = false
-    private var suppressedMusicZero: Boolean = false
+    var armedForAlarm: Boolean = false
+        private set
+
+    private var suppressedRingLow: Boolean = false
+    private var suppressedNotifLow: Boolean = false
+    private var suppressedMusicLow: Boolean = false
+    private var suppressedAlarmLow: Boolean = false
 
     sealed interface Transition {
         data object None : Transition
@@ -36,14 +41,16 @@ class CountdownStateMachine {
             val restoreRing: Boolean,
             val restoreNotification: Boolean,
             val restoreMusic: Boolean,
+            val restoreAlarm: Boolean = false,
         ) : Transition
     }
 
     fun evaluate(
         autoRestoreEnabled: Boolean,
-        ringIsZero: Boolean,
-        notifIsZero: Boolean,
-        musicIsZero: Boolean = false,
+        ringIsLow: Boolean,
+        notifIsLow: Boolean,
+        musicIsLow: Boolean = false,
+        alarmIsLow: Boolean = false,
         delaySeconds: Int,
         nowElapsedMs: Long,
     ): Transition {
@@ -53,51 +60,62 @@ class CountdownStateMachine {
             return if (wasActive) Transition.CancelledByDisable else Transition.None
         }
 
-        // Ses kullanıcının müdahalesiyle 0'ın üzerine çıktıysa ilgili bastırma ve hedef bayraklarını temizle
-        if (!ringIsZero) {
-            suppressedRingZero = false
+        // Ses kullanıcının müdahalesiyle eşiğin (%85) üzerine çıktıysa ilgili bastırma ve hedef bayraklarını temizle
+        if (!ringIsLow) {
+            suppressedRingLow = false
             armedForRing = false
         }
-        if (!notifIsZero) {
-            suppressedNotifZero = false
+        if (!notifIsLow) {
+            suppressedNotifLow = false
             armedForNotif = false
         }
-        if (!musicIsZero) {
-            suppressedMusicZero = false
+        if (!musicIsLow) {
+            suppressedMusicLow = false
             armedForMusic = false
         }
+        if (!alarmIsLow) {
+            suppressedAlarmLow = false
+            armedForAlarm = false
+        }
 
-        // Aktif zamanlayıcı varsa ve beklenen tüm akışlar artık 0 değilse iptal et
-        if (activeTargetEndElapsedMs != null && !armedForRing && !armedForNotif && !armedForMusic) {
+        // Aktif zamanlayıcı varsa ve beklenen tüm akışlar artık eşiğin üzerindeyse iptal et
+        if (activeTargetEndElapsedMs != null &&
+            !armedForRing && !armedForNotif && !armedForMusic && !armedForAlarm
+        ) {
             activeTargetEndElapsedMs = null
             return Transition.CancelledByVolumeRaise
         }
 
-        // Yeni sıfıra düşen akış var mı?
-        val newRingZero = ringIsZero && !suppressedRingZero && !armedForRing
-        val newNotifZero = notifIsZero && !suppressedNotifZero && !armedForNotif
-        val newMusicZero = musicIsZero && !suppressedMusicZero && !armedForMusic
+        // Yeni eşiğin altına düşen akış var mı?
+        val newRingLow = ringIsLow && !suppressedRingLow && !armedForRing
+        val newNotifLow = notifIsLow && !suppressedNotifLow && !armedForNotif
+        val newMusicLow = musicIsLow && !suppressedMusicLow && !armedForMusic
+        val newAlarmLow = alarmIsLow && !suppressedAlarmLow && !armedForAlarm
 
-        if (newRingZero) armedForRing = true
-        if (newNotifZero) armedForNotif = true
-        if (newMusicZero) armedForMusic = true
+        if (newRingLow) armedForRing = true
+        if (newNotifLow) armedForNotif = true
+        if (newMusicLow) armedForMusic = true
+        if (newAlarmLow) armedForAlarm = true
 
         // Zamanlayıcı zaten aktifse sürenin dolup dolmadığını kontrol et
         val currentTarget = activeTargetEndElapsedMs
         if (currentTarget != null) {
             if (nowElapsedMs >= currentTarget) {
-                val restoreRing = armedForRing && ringIsZero
-                val restoreNotif = armedForNotif && notifIsZero
-                val restoreMusic = armedForMusic && musicIsZero
+                val restoreRing = armedForRing && ringIsLow
+                val restoreNotif = armedForNotif && notifIsLow
+                val restoreMusic = armedForMusic && musicIsLow
+                val restoreAlarm = armedForAlarm && alarmIsLow
                 activeTargetEndElapsedMs = null
                 armedForRing = false
                 armedForNotif = false
                 armedForMusic = false
-                return if (restoreRing || restoreNotif || restoreMusic) {
+                armedForAlarm = false
+                return if (restoreRing || restoreNotif || restoreMusic || restoreAlarm) {
                     Transition.Expired(
                         restoreRing = restoreRing,
                         restoreNotification = restoreNotif,
                         restoreMusic = restoreMusic,
+                        restoreAlarm = restoreAlarm,
                     )
                 } else {
                     Transition.CancelledByVolumeRaise
@@ -106,8 +124,8 @@ class CountdownStateMachine {
             return Transition.None
         }
 
-        // Henüz aktif zamanlayıcı yoksa ve yeni sıfıra düşen akış varsa geri sayımı başlat
-        if (newRingZero || newNotifZero || newMusicZero) {
+        // Henüz aktif zamanlayıcı yoksa ve yeni eşiğin altına düşen akış varsa geri sayımı başlat
+        if (newRingLow || newNotifLow || newMusicLow || newAlarmLow) {
             val safeDelay = delaySeconds.coerceAtLeast(1)
             val targetEnd = nowElapsedMs + safeDelay * 1000L
             activeTargetEndElapsedMs = targetEnd
@@ -118,23 +136,37 @@ class CountdownStateMachine {
         return Transition.None
     }
 
-    fun cancelManually(ringIsZero: Boolean, notifIsZero: Boolean, musicIsZero: Boolean = false) {
-        if (ringIsZero) suppressedRingZero = true
-        if (notifIsZero) suppressedNotifZero = true
-        if (musicIsZero) suppressedMusicZero = true
+    fun cancelManually(
+        ringIsLow: Boolean,
+        notifIsLow: Boolean,
+        musicIsLow: Boolean = false,
+        alarmIsLow: Boolean = false,
+    ) {
+        if (ringIsLow) suppressedRingLow = true
+        if (notifIsLow) suppressedNotifLow = true
+        if (musicIsLow) suppressedMusicLow = true
+        if (alarmIsLow) suppressedAlarmLow = true
         armedForRing = false
         armedForNotif = false
         armedForMusic = false
+        armedForAlarm = false
         activeTargetEndElapsedMs = null
     }
 
-    fun suppressWhileZero(ringIsZero: Boolean, notifIsZero: Boolean, musicIsZero: Boolean = false) {
-        if (ringIsZero) suppressedRingZero = true
-        if (notifIsZero) suppressedNotifZero = true
-        if (musicIsZero) suppressedMusicZero = true
+    fun suppressWhileLow(
+        ringIsLow: Boolean,
+        notifIsLow: Boolean,
+        musicIsLow: Boolean = false,
+        alarmIsLow: Boolean = false,
+    ) {
+        if (ringIsLow) suppressedRingLow = true
+        if (notifIsLow) suppressedNotifLow = true
+        if (musicIsLow) suppressedMusicLow = true
+        if (alarmIsLow) suppressedAlarmLow = true
         armedForRing = false
         armedForNotif = false
         armedForMusic = false
+        armedForAlarm = false
         activeTargetEndElapsedMs = null
     }
 
@@ -169,6 +201,7 @@ class CountdownStateMachine {
         armedForRing = saved.armedRing
         armedForNotif = saved.armedNotif
         armedForMusic = saved.armedMusic
+        armedForAlarm = saved.armedAlarm
         return true
     }
 
@@ -181,6 +214,7 @@ class CountdownStateMachine {
             armedRing = armedForRing,
             armedNotif = armedForNotif,
             armedMusic = armedForMusic,
+            armedAlarm = armedForAlarm,
         )
     }
 
@@ -189,8 +223,10 @@ class CountdownStateMachine {
         armedForRing = false
         armedForNotif = false
         armedForMusic = false
-        suppressedRingZero = false
-        suppressedNotifZero = false
-        suppressedMusicZero = false
+        armedForAlarm = false
+        suppressedRingLow = false
+        suppressedNotifLow = false
+        suppressedMusicLow = false
+        suppressedAlarmLow = false
     }
 }

@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
                     onSetRingVolume = viewModel::setRingVolume,
                     onSetNotificationVolume = viewModel::setNotificationVolume,
                     onSetMusicVolume = viewModel::setMusicVolume,
+                    onSetAlarmVolume = viewModel::setAlarmVolume,
                     onOpenDndSettings = {
                         val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
                         startActivity(intent)

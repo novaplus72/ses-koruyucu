@@ -14,9 +14,12 @@ data class VolumeSnapshot(
     val notificationMaxVolume: Int = 15,
     val musicVolume: Int = 0,
     val musicMaxVolume: Int = 15,
+    val alarmVolume: Int = 0,
+    val alarmMaxVolume: Int = 15,
     val isRingMuted: Boolean = false,
     val isNotificationMuted: Boolean = false,
     val isMusicMuted: Boolean = false,
+    val isAlarmMuted: Boolean = false,
     val ringerMode: Int = AudioManager.RINGER_MODE_NORMAL,
     val isDndActive: Boolean = false,
     val hasNotificationPolicyAccess: Boolean = false,
@@ -31,6 +34,9 @@ data class VolumeSnapshot(
     val musicPercent: Int
         get() = if (isMusicZero) 0 else ((musicVolume.toFloat() / musicMaxVolume.coerceAtLeast(1)) * 100f).roundToInt()
 
+    val alarmPercent: Int
+        get() = if (isAlarmZero) 0 else ((alarmVolume.toFloat() / alarmMaxVolume.coerceAtLeast(1)) * 100f).roundToInt()
+
     val isRingZero: Boolean
         get() = ringVolume <= 0 || isRingMuted || ringerMode != AudioManager.RINGER_MODE_NORMAL
 
@@ -39,6 +45,21 @@ data class VolumeSnapshot(
 
     val isMusicZero: Boolean
         get() = musicVolume <= 0 || isMusicMuted
+
+    val isAlarmZero: Boolean
+        get() = alarmVolume <= 0 || isAlarmMuted
+
+    val isRingBelowThreshold: Boolean
+        get() = isRingZero || ringPercent < AudioController.TRIGGER_THRESHOLD_PERCENT
+
+    val isNotificationBelowThreshold: Boolean
+        get() = isNotificationZero || notificationPercent < AudioController.TRIGGER_THRESHOLD_PERCENT
+
+    val isMusicBelowThreshold: Boolean
+        get() = isMusicZero || musicPercent < AudioController.TRIGGER_THRESHOLD_PERCENT
+
+    val isAlarmBelowThreshold: Boolean
+        get() = isAlarmZero || alarmPercent < AudioController.TRIGGER_THRESHOLD_PERCENT
 }
 
 sealed interface RestoreResult {
@@ -46,8 +67,9 @@ sealed interface RestoreResult {
         val restoredRing: Boolean,
         val restoredNotification: Boolean,
         val restoredMusic: Boolean,
+        val restoredAlarm: Boolean = false,
     ) : RestoreResult
-    data object AlreadyAboveZero : RestoreResult
+    data object AlreadyAboveThreshold : RestoreResult
     data object MissingDndPermission : RestoreResult
     data class Failed(val errorMessage: String) : RestoreResult
 }
@@ -63,20 +85,24 @@ class AudioController(private val context: Context) {
         val ringMax = audioManager.getStreamMaxVolume(AudioManager.STREAM_RING).coerceAtLeast(1)
         val notifMax = audioManager.getStreamMaxVolume(AudioManager.STREAM_NOTIFICATION).coerceAtLeast(1)
         val musicMax = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val alarmMax = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM).coerceAtLeast(1)
 
         val rawRingVol = audioManager.getStreamVolume(AudioManager.STREAM_RING).coerceIn(0, ringMax)
         val rawNotifVol = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION).coerceIn(0, notifMax)
         val rawMusicVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, musicMax)
+        val rawAlarmVol = audioManager.getStreamVolume(AudioManager.STREAM_ALARM).coerceIn(0, alarmMax)
 
         val ringerMode = audioManager.ringerMode
         val ringMuted = audioManager.isStreamMute(AudioManager.STREAM_RING)
         val notifMuted = audioManager.isStreamMute(AudioManager.STREAM_NOTIFICATION)
         val musicMuted = audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
+        val alarmMuted = audioManager.isStreamMute(AudioManager.STREAM_ALARM)
         val isDnd = notificationManager.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
 
         val effectiveRingVol = if (ringMuted || ringerMode != AudioManager.RINGER_MODE_NORMAL) 0 else rawRingVol
         val effectiveNotifVol = if (notifMuted || ringerMode == AudioManager.RINGER_MODE_SILENT) 0 else rawNotifVol
         val effectiveMusicVol = if (musicMuted) 0 else rawMusicVol
+        val effectiveAlarmVol = if (alarmMuted) 0 else rawAlarmVol
 
         return VolumeSnapshot(
             ringVolume = effectiveRingVol,
@@ -85,9 +111,12 @@ class AudioController(private val context: Context) {
             notificationMaxVolume = notifMax,
             musicVolume = effectiveMusicVol,
             musicMaxVolume = musicMax,
+            alarmVolume = effectiveAlarmVol,
+            alarmMaxVolume = alarmMax,
             isRingMuted = ringMuted,
             isNotificationMuted = notifMuted,
             isMusicMuted = musicMuted,
+            isAlarmMuted = alarmMuted,
             ringerMode = ringerMode,
             isDndActive = isDnd,
             hasNotificationPolicyAccess = notificationManager.isNotificationPolicyAccessGranted,
@@ -141,14 +170,16 @@ class AudioController(private val context: Context) {
         restoreRing: Boolean,
         restoreNotification: Boolean,
         restoreMusic: Boolean = false,
+        restoreAlarm: Boolean = false,
     ): RestoreResult {
         val current = readSnapshot()
-        val shouldRestoreRing = restoreRing && current.isRingZero
-        val shouldRestoreNotif = restoreNotification && current.isNotificationZero
-        val shouldRestoreMusic = restoreMusic && current.isMusicZero
+        val shouldRestoreRing = restoreRing && current.isRingBelowThreshold
+        val shouldRestoreNotif = restoreNotification && current.isNotificationBelowThreshold
+        val shouldRestoreMusic = restoreMusic && current.isMusicBelowThreshold
+        val shouldRestoreAlarm = restoreAlarm && current.isAlarmBelowThreshold
 
-        if (!shouldRestoreRing && !shouldRestoreNotif && !shouldRestoreMusic) {
-            return RestoreResult.AlreadyAboveZero
+        if (!shouldRestoreRing && !shouldRestoreNotif && !shouldRestoreMusic && !shouldRestoreAlarm) {
+            return RestoreResult.AlreadyAboveThreshold
         }
 
         val needsRingerModeReset = (shouldRestoreRing || shouldRestoreNotif) &&
@@ -186,16 +217,26 @@ class AudioController(private val context: Context) {
                 val maxMusic = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, maxMusic, 0)
             }
+            if (shouldRestoreAlarm) {
+                audioManager.adjustStreamVolume(AudioManager.STREAM_ALARM, AudioManager.ADJUST_UNMUTE, 0)
+                val maxAlarm = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                audioManager.setStreamVolume(AudioManager.STREAM_ALARM, maxAlarm, 0)
+            }
 
             RestoreResult.Restored(
                 restoredRing = shouldRestoreRing,
                 restoredNotification = shouldRestoreNotif,
                 restoredMusic = shouldRestoreMusic,
+                restoredAlarm = shouldRestoreAlarm,
             )
         } catch (_: SecurityException) {
             RestoreResult.MissingDndPermission
         } catch (e: Exception) {
             RestoreResult.Failed(e.localizedMessage ?: "Bilinmeyen hata")
         }
+    }
+
+    companion object {
+        const val TRIGGER_THRESHOLD_PERCENT = 85
     }
 }

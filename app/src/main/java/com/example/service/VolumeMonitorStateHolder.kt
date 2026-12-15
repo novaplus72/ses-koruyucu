@@ -15,6 +15,7 @@ data class MonitorServiceState(
     val pendingRingRestore: Boolean = false,
     val pendingNotifRestore: Boolean = false,
     val pendingMusicRestore: Boolean = false,
+    val pendingAlarmRestore: Boolean = false,
     val lastEventMessage: String? = null,
     val lastEventIsError: Boolean = false,
 )

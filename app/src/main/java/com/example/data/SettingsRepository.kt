@@ -30,9 +30,10 @@ data class ActiveCountdownState(
     val armedRing: Boolean = false,
     val armedNotif: Boolean = false,
     val armedMusic: Boolean = false,
+    val armedAlarm: Boolean = false,
 ) {
     val isActive: Boolean
-        get() = targetEndWallMs > 0L && (armedRing || armedNotif || armedMusic)
+        get() = targetEndWallMs > 0L && (armedRing || armedNotif || armedMusic || armedAlarm)
 }
 
 class SettingsRepository(private val context: Context) {
@@ -47,6 +48,7 @@ class SettingsRepository(private val context: Context) {
         val COUNTDOWN_ARMED_RING = booleanPreferencesKey("countdown_armed_ring")
         val COUNTDOWN_ARMED_NOTIF = booleanPreferencesKey("countdown_armed_notif")
         val COUNTDOWN_ARMED_MUSIC = booleanPreferencesKey("countdown_armed_music")
+        val COUNTDOWN_ARMED_ALARM = booleanPreferencesKey("countdown_armed_alarm")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -87,6 +89,7 @@ class SettingsRepository(private val context: Context) {
             armedRing = prefs[Keys.COUNTDOWN_ARMED_RING] ?: false,
             armedNotif = prefs[Keys.COUNTDOWN_ARMED_NOTIF] ?: false,
             armedMusic = prefs[Keys.COUNTDOWN_ARMED_MUSIC] ?: false,
+            armedAlarm = prefs[Keys.COUNTDOWN_ARMED_ALARM] ?: false,
         )
     }
 
@@ -97,6 +100,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.COUNTDOWN_ARMED_RING] = state.armedRing
             prefs[Keys.COUNTDOWN_ARMED_NOTIF] = state.armedNotif
             prefs[Keys.COUNTDOWN_ARMED_MUSIC] = state.armedMusic
+            prefs[Keys.COUNTDOWN_ARMED_ALARM] = state.armedAlarm
         }
     }
 
@@ -107,6 +111,7 @@ class SettingsRepository(private val context: Context) {
             prefs.remove(Keys.COUNTDOWN_ARMED_RING)
             prefs.remove(Keys.COUNTDOWN_ARMED_NOTIF)
             prefs.remove(Keys.COUNTDOWN_ARMED_MUSIC)
+            prefs.remove(Keys.COUNTDOWN_ARMED_ALARM)
         }
     }
 

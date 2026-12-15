@@ -92,9 +92,10 @@ class VolumeWatchdogJobService : JobService() {
 
         val transition = stateMachine.evaluate(
             autoRestoreEnabled = true,
-            ringIsZero = snapshot.isRingZero,
-            notifIsZero = snapshot.isNotificationZero,
-            musicIsZero = monitorMediaEnabled && snapshot.isMusicZero,
+            ringIsLow = snapshot.isRingBelowThreshold,
+            notifIsLow = snapshot.isNotificationBelowThreshold,
+            musicIsLow = monitorMediaEnabled && snapshot.isMusicBelowThreshold,
+            alarmIsLow = snapshot.isAlarmBelowThreshold,
             delaySeconds = delaySeconds,
             nowElapsedMs = nowElapsed,
         )
@@ -120,6 +121,7 @@ class VolumeWatchdogJobService : JobService() {
                     restoreRing = transition.restoreRing,
                     restoreNotification = transition.restoreNotification,
                     restoreMusic = transition.restoreMusic,
+                    restoreAlarm = transition.restoreAlarm,
                 )
                 if (result is RestoreResult.Restored) {
                     NotificationHelper.createChannels(applicationContext)

@@ -39,17 +39,18 @@ class VolumeAlarmReceiver : BroadcastReceiver() {
                 val saved = repo.getActiveCountdown()
                 val audioController = AudioController(context)
                 val snapshot = audioController.readSnapshot()
-                val restoreRing = if (saved.isActive) saved.armedRing else snapshot.isRingZero
-                val restoreNotif = if (saved.isActive) saved.armedNotif else snapshot.isNotificationZero
+                val restoreRing = if (saved.isActive) saved.armedRing else snapshot.isRingBelowThreshold
+                val restoreNotif = if (saved.isActive) saved.armedNotif else snapshot.isNotificationBelowThreshold
                 val restoreMusic = if (saved.isActive) {
                     saved.armedMusic
                 } else {
-                    prefs.monitorMediaEnabled && snapshot.isMusicZero
+                    prefs.monitorMediaEnabled && snapshot.isMusicBelowThreshold
                 }
+                val restoreAlarm = if (saved.isActive) saved.armedAlarm else snapshot.isAlarmBelowThreshold
 
                 repo.clearActiveCountdown()
 
-                when (audioController.restoreStreamsToMax(restoreRing, restoreNotif, restoreMusic)) {
+                when (audioController.restoreStreamsToMax(restoreRing, restoreNotif, restoreMusic, restoreAlarm)) {
                     is RestoreResult.Restored -> {
                         NotificationHelper.createChannels(context)
                         NotificationHelper.showRestoredNotification(context)

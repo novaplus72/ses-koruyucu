@@ -9,31 +9,36 @@
 
     <!-- Servis Bildirim Metinleri -->
     <string name="notif_monitoring_title">Ses Koruyucu Aktif</string>
-    <string name="notif_monitoring_body">Zil ve bildirim sesi izleniyor. Ses 0\'a düşerse otomatik yükseltilecek.</string>
+    <string name="notif_monitoring_body">Ses kanalları izleniyor. %%85\'in altına düşerse otomatik yükseltilecek.</string>
     <string name="notif_countdown_title">Geri Sayım Aktif: %1$s</string>
-    <string name="notif_countdown_body">Ses 0\'a indirildi. %1$s sonra maksimuma çıkacak.</string>
+    <string name="notif_countdown_body">Ses %%85\'in altına düştü. %1$s sonra maksimuma çıkacak.</string>
     <string name="notif_action_cancel">İptal Et</string>
     <string name="notif_restored_title">Ses Maksimuma Çıkarıldı</string>
-    <string name="notif_restored_body">Zil ve bildirim sesi süre dolduğu için otomatik olarak en yüksek seviyeye getirildi.</string>
+    <string name="notif_restored_body">Zil, bildirim, alarm veya medya sesi süre dolduğu için en yüksek seviyeye getirildi.</string>
     <string name="notif_dnd_missing_title">Ses Yükseltilemedi (İzin Gerekli)</string>
     <string name="notif_dnd_missing_body">Sessiz moddan çıkmak için Rahatsız Etmeyin erişimini etkinleştirin.</string>
     <string name="notif_boot_restart_title">Ses Koruyucu\'yu Başlatın</string>
     <string name="notif_boot_restart_body">Cihaz yeniden başlatıldı. Arka plan ses izlemeyi etkinleştirmek için dokunun.</string>
 
     <!-- Ana Ekran ve Kontrol Metinleri -->
+    <string name="neu_header_subtitle">%85 Akıllı Ses Kalkanı</string>
+    <string name="neu_threshold_pill">%85 Eşik</string>
+    <string name="neu_channels_pill">%1$d Kanal</string>
     <string name="status_monitoring_active">Aktif</string>
     <string name="status_monitoring_paused">Kapalı</string>
     <string name="auto_restore_title">Otomatik Ses Geri Yükleme</string>
-    <string name="auto_restore_subtitle">Ses 0\'a düştüğünde sayaç başlatır, süre sonunda maksimuma çıkarır.</string>
-    <string name="idle_banner_active">Zil ve bildirim sesi arka planda izleniyor</string>
+    <string name="auto_restore_subtitle">Ses %85\'in altına düştüğünde sayaç başlatır, süre sonunda maksimuma çıkarır.</string>
+    <string name="idle_banner_active">Zil, bildirim ve alarm sesi %85 eşiğiyle izleniyor</string>
     <string name="idle_banner_disabled">Otomatik koruma şu anda devre dışı</string>
 
     <!-- Canlı Geri Sayım -->
-    <string name="countdown_message_format">Ses 0\'a indirildi. %1$s sonra maksimuma çıkacak</string>
+    <string name="countdown_active_badge">GERİ SAYIM AKTİF</string>
+    <string name="countdown_message_format">Ses %%85\'in altına düştü. %1$s sonra maksimuma çıkacak</string>
     <string name="countdown_cancel_button">Zamanlayıcıyı Hemen İptal Et</string>
     <string name="countdown_streams_ring">Zil Sesi</string>
     <string name="countdown_streams_notification">Bildirim Sesi</string>
     <string name="countdown_streams_music">Medya Sesi</string>
+    <string name="countdown_streams_alarm">Alarm Sesi</string>
     <string name="countdown_streams_both">Zil ve Bildirim Sesi</string>
     <string name="countdown_streams_multiple">Birden Fazla Ses</string>
 
@@ -42,6 +47,7 @@
     <string name="ring_volume_label">Zil Sesi</string>
     <string name="notification_volume_label">Bildirim Sesi</string>
     <string name="music_volume_label">Medya Sesi</string>
+    <string name="alarm_volume_label">Alarm Sesi</string>
     <string name="media_monitor_toggle">Medyayı İzle</string>
     <string name="volume_steps_format">%1$d/%2$d</string>
     <string name="volume_percent_format">%%%1$d</string>
@@ -55,7 +61,7 @@
 
     <!-- Gecikme Süresi Ayarları -->
     <string name="delay_section_title">Geri Sayım Süresi</string>
-    <string name="delay_section_subtitle">Ses 0\'a indikten sonra beklenecek süre</string>
+    <string name="delay_section_subtitle">Ses %85\'in altına indikten sonra beklenecek süre</string>
     <string name="delay_current_format">%1$s</string>
     <string name="delay_custom_button">Özel</string>
     <string name="delay_custom_dialog_title">Özel Gecikme Süresi</string>
@@ -63,6 +69,7 @@
     <string name="delay_custom_seconds_label">Saniye</string>
     <string name="dialog_apply">Uygula</string>
     <string name="dialog_cancel">Vazgeç</string>
+    <string name="dialog_close">Kapat</string>
 
     <!-- İzinler ve Durum Kartları -->
     <string name="permissions_section_title">İzinler ve Sistem Durumu</string>
@@ -96,5 +103,5 @@
     <string name="setup_step_3_title">3. Pil ve Otomatik Başlatma Ayarları</string>
     <string name="setup_step_3_desc">Uygulama olay tabanlı çalıştığı için boştayken pil tüketmez ve geri sayımlarda yüksek öncelikli alarm kullanır. Yine de Xiaomi, Samsung, Oppo veya Huawei cihazlarda Pil\'i "Kısıtlama Yok" yapmanız ve Otomatik Başlatma iznini açmanız önerilir.</string>
     <string name="setup_step_4_title">4. Güvenli İptal Mekanizması</string>
-    <string name="setup_step_4_desc">Süre dolmadan ses tuşlarıyla sesi 0\'ın üzerine çıkarırsanız veya iptal butonuna dokunursanız zamanlayıcı durdurulur.</string>
+    <string name="setup_step_4_desc">Süre dolmadan ses tuşlarıyla sesi %85\'in üzerine çıkarırsanız veya iptal butonuna dokunursanız zamanlayıcı durdurulur.</string>
 </resources>

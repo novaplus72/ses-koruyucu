@@ -1,8 +1,21 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,14 +29,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,11 +42,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.theme.LocalNeumorphicColors
 
 private data class DelayPreset(
     val seconds: Int,
@@ -60,19 +75,18 @@ fun DelaySelectorCard(
     var showCustomDialog by remember { mutableStateOf(false) }
     val isPreset = DELAY_PRESETS.any { it.seconds == selectedDelaySeconds }
 
-    Surface(
+    NeuCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("delay_selector_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        cornerRadius = 24.dp,
+        elevation = 7.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -92,13 +106,19 @@ fun DelaySelectorCard(
                     Text(
                         text = stringResource(R.string.delay_section_title),
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                Box(
+                    modifier = Modifier
+                        .neuPressed(
+                            cornerRadius = 11.dp,
+                            depth = 3.dp,
+                            blurRadius = 6.dp,
+                        )
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                 ) {
                     Text(
                         text = stringResource(
@@ -106,10 +126,9 @@ fun DelaySelectorCard(
                             formatReadableTurkishDuration(selectedDelaySeconds),
                         ),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                            .testTag("selected_delay_text"),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("selected_delay_text"),
                     )
                 }
             }
@@ -117,53 +136,30 @@ fun DelaySelectorCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DELAY_PRESETS.forEach { preset ->
-                    FilterChip(
+                    NeuDelayChip(
+                        label = preset.label,
                         selected = selectedDelaySeconds == preset.seconds,
                         onClick = { onSelectDelay(preset.seconds) },
-                        label = { Text(preset.label) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("delay_chip_${preset.seconds}"),
+                        modifier = Modifier.testTag("delay_chip_${preset.seconds}"),
                     )
                 }
 
-                FilterChip(
+                NeuDelayChip(
+                    label = if (!isPreset) {
+                        formatReadableTurkishDuration(selectedDelaySeconds)
+                    } else {
+                        stringResource(R.string.delay_custom_button)
+                    },
                     selected = !isPreset,
+                    leadingIcon = Icons.Rounded.Edit,
                     onClick = { showCustomDialog = true },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    },
-                    label = {
-                        Text(
-                            if (!isPreset) {
-                                formatReadableTurkishDuration(selectedDelaySeconds)
-                            } else {
-                                stringResource(R.string.delay_custom_button)
-                            },
-                        )
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("delay_chip_custom"),
+                    modifier = Modifier.testTag("delay_chip_custom"),
                 )
             }
         }
@@ -182,11 +178,106 @@ fun DelaySelectorCard(
 }
 
 @Composable
+private fun NeuDelayChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+) {
+    val neu = LocalNeumorphicColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "delay_chip_scale",
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(220),
+        label = "delay_chip_color",
+    )
+
+    val chipModifier = if (selected || isPressed) {
+        Modifier.neuPressed(
+            cornerRadius = 14.dp,
+            depth = 3.dp,
+            blurRadius = 6.dp,
+            surfaceColor = if (selected) {
+                androidx.compose.ui.graphics.lerp(
+                    neu.surfaceRecessed,
+                    MaterialTheme.colorScheme.primary,
+                    0.10f,
+                )
+            } else {
+                neu.surfaceRecessed
+            },
+        )
+    } else {
+        Modifier.neuRaised(
+            cornerRadius = 14.dp,
+            elevation = 4.dp,
+            blurRadius = 7.dp,
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .then(chipModifier)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(color = MaterialTheme.colorScheme.primary),
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            AnimatedVisibility(
+                visible = selected,
+                enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(),
+                exit = scaleOut() + fadeOut(),
+            ) {
+                NeuStatusLed(color = MaterialTheme.colorScheme.primary, size = 7.dp)
+            }
+            if (!selected && leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = labelColor,
+            )
+        }
+    }
+}
+
+@Composable
 private fun CustomDelayDialog(
     initialSeconds: Int,
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit,
 ) {
+    val neu = LocalNeumorphicColors.current
     var minutesText by remember { mutableStateOf((initialSeconds / 60).toString()) }
     var secondsText by remember { mutableStateOf((initialSeconds % 60).toString()) }
 
@@ -196,6 +287,7 @@ private fun CustomDelayDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = neu.canvas,
         title = {
             Text(
                 text = stringResource(R.string.delay_custom_dialog_title),

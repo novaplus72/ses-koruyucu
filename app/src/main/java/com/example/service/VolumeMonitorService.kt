@@ -20,7 +20,6 @@ import androidx.core.content.ContextCompat
 import com.example.audio.AudioController
 import com.example.audio.CountdownStateMachine
 import com.example.audio.RestoreResult
-import com.example.data.ActiveCountdownState
 import com.example.data.SettingsRepository
 import com.example.data.UserPreferences
 import kotlinx.coroutines.CoroutineScope
@@ -34,11 +33,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Zil (STREAM_RING), bildirim (STREAM_NOTIFICATION) ve isteğe bağlı medya (STREAM_MUSIC)
- * seslerini olay tabanlı (event-driven) izleyen ön plan servisi.
+ * Zil (STREAM_RING), bildirim (STREAM_NOTIFICATION), alarm (STREAM_ALARM) ve
+ * isteğe bağlı medya (STREAM_MUSIC) seslerini olay tabanlı (event-driven) izleyen ön plan servisi.
  *
- * Boştayken sürekli döngü çalıştırmaz; yalnızca sistem ses olaylarını dinler.
- * Geri sayım aktif olduğunda 1 saniyelik sayaç ve AlarmManager.setAlarmClock ile çalışır.
+ * Ses seviyesi %85 eşiğinin altına düştüğünde 1 saniyelik sayaç ve AlarmManager.setAlarmClock ile çalışır.
  */
 class VolumeMonitorService : Service() {
 
@@ -92,9 +90,10 @@ class VolumeMonitorService : Service() {
                     stopCountdownTicker()
                     stateMachine.evaluate(
                         autoRestoreEnabled = false,
-                        ringIsZero = false,
-                        notifIsZero = false,
-                        musicIsZero = false,
+                        ringIsLow = false,
+                        notifIsLow = false,
+                        musicIsLow = false,
+                        alarmIsLow = false,
                         delaySeconds = prefs.delaySeconds,
                         nowElapsedMs = SystemClock.elapsedRealtime(),
                     )
@@ -137,9 +136,10 @@ class VolumeMonitorService : Service() {
             ACTION_CANCEL_TIMER -> {
                 val snapshot = audioController.readSnapshot()
                 stateMachine.cancelManually(
-                    ringIsZero = snapshot.isRingZero,
-                    notifIsZero = snapshot.isNotificationZero,
-                    musicIsZero = currentPrefs.monitorMediaEnabled && snapshot.isMusicZero,
+                    ringIsLow = snapshot.isRingBelowThreshold,
+                    notifIsLow = snapshot.isNotificationBelowThreshold,
+                    musicIsLow = currentPrefs.monitorMediaEnabled && snapshot.isMusicBelowThreshold,
+                    alarmIsLow = snapshot.isAlarmBelowThreshold,
                 )
                 stopCountdownTicker()
                 AlarmScheduler.cancelAlarm(this)
@@ -166,19 +166,20 @@ class VolumeMonitorService : Service() {
                         return@launch
                     }
                     if (fromAlarm && stateMachine.activeTargetEndElapsedMs == null) {
-                        // Süreç alarm gelmeden önce öldürülmüşse kayıtlı veya aktif sıfır akışlarını geri yükle
+                        // Süreç alarm gelmeden önce öldürülmüşse kayıtlı veya aktif düşük akışları geri yükle
                         val saved = settingsRepository.getActiveCountdown()
                         val snapshot = audioController.readSnapshot()
-                        val restoreRing = if (saved.isActive) saved.armedRing else snapshot.isRingZero
-                        val restoreNotif = if (saved.isActive) saved.armedNotif else snapshot.isNotificationZero
+                        val restoreRing = if (saved.isActive) saved.armedRing else snapshot.isRingBelowThreshold
+                        val restoreNotif = if (saved.isActive) saved.armedNotif else snapshot.isNotificationBelowThreshold
                         val restoreMusic = if (saved.isActive) {
                             saved.armedMusic
                         } else {
-                            currentPrefs.monitorMediaEnabled && snapshot.isMusicZero
+                            currentPrefs.monitorMediaEnabled && snapshot.isMusicBelowThreshold
                         }
+                        val restoreAlarm = if (saved.isActive) saved.armedAlarm else snapshot.isAlarmBelowThreshold
                         AlarmScheduler.cancelAlarm(this@VolumeMonitorService)
                         settingsRepository.clearActiveCountdown()
-                        executeRestore(restoreRing, restoreNotif, restoreMusic)
+                        executeRestore(restoreRing, restoreNotif, restoreMusic, restoreAlarm)
                         publishState(audioController.readSnapshot())
                     } else {
                         evaluateCurrentAudioState()
@@ -216,7 +217,6 @@ class VolumeMonitorService : Service() {
     override fun onDestroy() {
         unregisterSystemObservers()
         stopCountdownTicker()
-        // Not: Kullanıcı kapatmadığı sürece aktif AlarmClock iptal edilmez; servis yeniden başlatılabilir
         VolumeMonitorStateHolder.update {
             it.copy(
                 isServiceRunning = false,
@@ -314,10 +314,6 @@ class VolumeMonitorService : Service() {
         isReceiversRegistered = false
     }
 
-    /**
-     * Yalnızca aktif bir geri sayım varken saniyelik bildirim/arayüz güncellemesi yapar;
-     * geri sayım bittiğinde veya iptal edildiğinde durur (sıfır boşta bekleme yükü).
-     */
     private fun ensureCountdownTickerRunning() {
         if (countdownTickerJob?.isActive == true) return
         countdownTickerJob = serviceScope.launch {
@@ -337,13 +333,14 @@ class VolumeMonitorService : Service() {
     private fun evaluateCurrentAudioState() {
         val snapshot = audioController.readSnapshot()
         val nowElapsed = SystemClock.elapsedRealtime()
-        val effectiveMusicZero = currentPrefs.monitorMediaEnabled && snapshot.isMusicZero
+        val effectiveMusicLow = currentPrefs.monitorMediaEnabled && snapshot.isMusicBelowThreshold
 
         val transition = stateMachine.evaluate(
             autoRestoreEnabled = currentPrefs.autoRestoreEnabled,
-            ringIsZero = snapshot.isRingZero,
-            notifIsZero = snapshot.isNotificationZero,
-            musicIsZero = effectiveMusicZero,
+            ringIsLow = snapshot.isRingBelowThreshold,
+            notifIsLow = snapshot.isNotificationBelowThreshold,
+            musicIsLow = effectiveMusicLow,
+            alarmIsLow = snapshot.isAlarmBelowThreshold,
             delaySeconds = currentPrefs.delaySeconds,
             nowElapsedMs = nowElapsed,
         )
@@ -362,7 +359,7 @@ class VolumeMonitorService : Service() {
                 serviceScope.launch { settingsRepository.clearActiveCountdown() }
                 VolumeMonitorStateHolder.update {
                     it.copy(
-                        lastEventMessage = "Ses manuel olarak artırıldığı için geri sayım iptal edildi.",
+                        lastEventMessage = "Ses manuel olarak %85 üzerine çıkarıldığı için geri sayım iptal edildi.",
                         lastEventIsError = false,
                     )
                 }
@@ -382,6 +379,7 @@ class VolumeMonitorService : Service() {
                     restoreRing = transition.restoreRing,
                     restoreNotification = transition.restoreNotification,
                     restoreMusic = transition.restoreMusic,
+                    restoreAlarm = transition.restoreAlarm,
                 )
             }
 
@@ -401,8 +399,16 @@ class VolumeMonitorService : Service() {
         restoreRing: Boolean,
         restoreNotification: Boolean,
         restoreMusic: Boolean,
+        restoreAlarm: Boolean,
     ) {
-        when (val result = audioController.restoreStreamsToMax(restoreRing, restoreNotification, restoreMusic)) {
+        when (
+            val result = audioController.restoreStreamsToMax(
+                restoreRing = restoreRing,
+                restoreNotification = restoreNotification,
+                restoreMusic = restoreMusic,
+                restoreAlarm = restoreAlarm,
+            )
+        ) {
             is RestoreResult.Restored -> {
                 NotificationHelper.showRestoredNotification(this)
                 VolumeMonitorStateHolder.update {
@@ -413,10 +419,10 @@ class VolumeMonitorService : Service() {
                 }
             }
 
-            is RestoreResult.AlreadyAboveZero -> {
+            is RestoreResult.AlreadyAboveThreshold -> {
                 VolumeMonitorStateHolder.update {
                     it.copy(
-                        lastEventMessage = "Ses zaten 0'ın üzerinde olduğu için değişiklik yapılmadı.",
+                        lastEventMessage = "Ses zaten %85 veya üzerinde olduğu için değişiklik yapılmadı.",
                         lastEventIsError = false,
                     )
                 }
@@ -424,10 +430,11 @@ class VolumeMonitorService : Service() {
 
             is RestoreResult.MissingDndPermission -> {
                 val snapshot = audioController.readSnapshot()
-                stateMachine.suppressWhileZero(
-                    ringIsZero = snapshot.isRingZero,
-                    notifIsZero = snapshot.isNotificationZero,
-                    musicIsZero = currentPrefs.monitorMediaEnabled && snapshot.isMusicZero,
+                stateMachine.suppressWhileLow(
+                    ringIsLow = snapshot.isRingBelowThreshold,
+                    notifIsLow = snapshot.isNotificationBelowThreshold,
+                    musicIsLow = currentPrefs.monitorMediaEnabled && snapshot.isMusicBelowThreshold,
+                    alarmIsLow = snapshot.isAlarmBelowThreshold,
                 )
                 NotificationHelper.showDndPermissionNotification(this)
                 VolumeMonitorStateHolder.update {
@@ -464,6 +471,7 @@ class VolumeMonitorService : Service() {
                 pendingRingRestore = stateMachine.armedForRing,
                 pendingNotifRestore = stateMachine.armedForNotif,
                 pendingMusicRestore = stateMachine.armedForMusic,
+                pendingAlarmRestore = stateMachine.armedForAlarm,
             )
         }
 

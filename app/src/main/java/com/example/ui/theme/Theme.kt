@@ -6,9 +6,55 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+
+@Immutable
+data class NeumorphicColors(
+    val canvas: Color,
+    val surfaceElevated: Color,
+    val surfaceRecessed: Color,
+    val lightShadow: Color,
+    val darkShadow: Color,
+    val borderSpecularity: Color,
+    val successAccent: Color,
+    val successContainer: Color,
+    val warningAccent: Color,
+    val warningContainer: Color,
+)
+
+private val LightNeumorphicColors = NeumorphicColors(
+    canvas = NeuLightCanvas,
+    surfaceElevated = NeuLightSurfaceElevated,
+    surfaceRecessed = NeuLightSurfaceRecessed,
+    lightShadow = NeuLightHighlight,
+    darkShadow = NeuLightShadow,
+    borderSpecularity = NeuLightHighlight.copy(alpha = 0.72f),
+    successAccent = EmeraldSuccess,
+    successContainer = EmeraldSuccessContainer,
+    warningAccent = WarningAmber,
+    warningContainer = WarningAmberContainer,
+)
+
+private val DarkNeumorphicColors = NeumorphicColors(
+    canvas = NeuDarkCanvas,
+    surfaceElevated = NeuDarkSurfaceElevated,
+    surfaceRecessed = NeuDarkSurfaceRecessed,
+    lightShadow = NeuDarkHighlight,
+    darkShadow = NeuDarkShadow,
+    borderSpecularity = NeuDarkHighlight.copy(alpha = 0.65f),
+    successAccent = DarkEmeraldSuccess,
+    successContainer = DarkEmeraldSuccessContainer,
+    warningAccent = DarkWarningAmber,
+    warningContainer = DarkWarningAmberContainer,
+)
+
+val LocalNeumorphicColors = staticCompositionLocalOf { LightNeumorphicColors }
 
 private val DarkColorScheme = darkColorScheme(
     primary = DarkTealPrimary,
@@ -23,11 +69,11 @@ private val DarkColorScheme = darkColorScheme(
     onTertiary = OnDarkAmberTertiary,
     tertiaryContainer = DarkAmberTertiaryContainer,
     onTertiaryContainer = OnDarkAmberTertiaryContainer,
-    background = DarkBackground,
+    background = NeuDarkCanvas,
     onBackground = DarkOnSurface,
-    surface = DarkSurface,
+    surface = NeuDarkCanvas,
     onSurface = DarkOnSurface,
-    surfaceVariant = DarkSurfaceVariant,
+    surfaceVariant = NeuDarkSurfaceRecessed,
     onSurfaceVariant = DarkOnSurfaceVariant,
     outline = DarkOutline,
     outlineVariant = DarkOutline,
@@ -46,11 +92,11 @@ private val LightColorScheme = lightColorScheme(
     onTertiary = OnAmberTertiary,
     tertiaryContainer = AmberTertiaryContainer,
     onTertiaryContainer = OnAmberTertiaryContainer,
-    background = LightBackground,
+    background = NeuLightCanvas,
     onBackground = LightOnSurface,
-    surface = LightSurface,
+    surface = NeuLightCanvas,
     onSurface = LightOnSurface,
-    surfaceVariant = LightSurfaceVariant,
+    surfaceVariant = NeuLightSurfaceRecessed,
     onSurfaceVariant = LightOnSurfaceVariant,
     outline = LightOutline,
     outlineVariant = LightOutline,
@@ -62,6 +108,7 @@ fun SesKoruyucuTheme(
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val neuColors = if (darkTheme) DarkNeumorphicColors else LightNeumorphicColors
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -70,9 +117,11 @@ fun SesKoruyucuTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalNeumorphicColors provides neuColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content,
+        )
+    }
 }

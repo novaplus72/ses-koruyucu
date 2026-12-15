@@ -44,6 +44,7 @@ data class MainUiState(
     val pendingRingRestore: Boolean = false,
     val pendingNotifRestore: Boolean = false,
     val pendingMusicRestore: Boolean = false,
+    val pendingAlarmRestore: Boolean = false,
     val hasNotificationPermission: Boolean = true,
     val isIgnoringBatteryOptimizations: Boolean = false,
     val lastEventMessage: String? = null,
@@ -101,6 +102,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             pendingRingRestore = serviceState.pendingRingRestore,
             pendingNotifRestore = serviceState.pendingNotifRestore,
             pendingMusicRestore = serviceState.pendingMusicRestore,
+            pendingAlarmRestore = serviceState.pendingAlarmRestore,
             hasNotificationPermission = perms.first,
             isIgnoringBatteryOptimizations = perms.second,
             lastEventMessage = serviceState.lastEventMessage,
@@ -217,6 +219,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setMusicVolume(volume: Int) {
         audioController.setStreamVolume(AudioManager.STREAM_MUSIC, volume)
+        localSnapshot.value = audioController.readSnapshot()
+        notifyServiceRefresh()
+    }
+
+    fun setAlarmVolume(volume: Int) {
+        audioController.setStreamVolume(AudioManager.STREAM_ALARM, volume)
         localSnapshot.value = audioController.readSnapshot()
         notifyServiceRefresh()
     }
