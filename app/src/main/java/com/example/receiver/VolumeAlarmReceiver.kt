@@ -36,21 +36,30 @@ class VolumeAlarmReceiver : BroadcastReceiver() {
                 val prefs = repo.getPreferences()
                 if (!prefs.autoRestoreEnabled) return@launch
 
+                val threshold = prefs.thresholdPercent
                 val saved = repo.getActiveCountdown()
                 val audioController = AudioController(context)
                 val snapshot = audioController.readSnapshot()
-                val restoreRing = if (saved.isActive) saved.armedRing else snapshot.isRingBelowThreshold
-                val restoreNotif = if (saved.isActive) saved.armedNotif else snapshot.isNotificationBelowThreshold
+                val restoreRing = if (saved.isActive) saved.armedRing else snapshot.isRingBelowThreshold(threshold)
+                val restoreNotif = if (saved.isActive) saved.armedNotif else snapshot.isNotificationBelowThreshold(threshold)
                 val restoreMusic = if (saved.isActive) {
                     saved.armedMusic
                 } else {
-                    prefs.monitorMediaEnabled && snapshot.isMusicBelowThreshold
+                    prefs.monitorMediaEnabled && snapshot.isMusicBelowThreshold(threshold)
                 }
-                val restoreAlarm = if (saved.isActive) saved.armedAlarm else snapshot.isAlarmBelowThreshold
+                val restoreAlarm = if (saved.isActive) saved.armedAlarm else snapshot.isAlarmBelowThreshold(threshold)
 
                 repo.clearActiveCountdown()
 
-                when (audioController.restoreStreamsToMax(restoreRing, restoreNotif, restoreMusic, restoreAlarm)) {
+                when (
+                    audioController.restoreStreamsToMax(
+                        restoreRing = restoreRing,
+                        restoreNotification = restoreNotif,
+                        restoreMusic = restoreMusic,
+                        restoreAlarm = restoreAlarm,
+                        thresholdPercent = threshold,
+                    )
+                ) {
                     is RestoreResult.Restored -> {
                         NotificationHelper.createChannels(context)
                         NotificationHelper.showRestoredNotification(context)

@@ -18,9 +18,11 @@ data class UserPreferences(
     val autoRestoreEnabled: Boolean = true,
     val monitorMediaEnabled: Boolean = true,
     val delaySeconds: Int = DEFAULT_DELAY_SECONDS,
+    val thresholdPercent: Int = DEFAULT_THRESHOLD_PERCENT,
 ) {
     companion object {
         const val DEFAULT_DELAY_SECONDS = 300 // 5 dakika
+        const val DEFAULT_THRESHOLD_PERCENT = 85
     }
 }
 
@@ -42,6 +44,7 @@ class SettingsRepository(private val context: Context) {
         val AUTO_RESTORE_ENABLED = booleanPreferencesKey("auto_restore_enabled")
         val MONITOR_MEDIA_ENABLED = booleanPreferencesKey("monitor_media_enabled")
         val DELAY_SECONDS = intPreferencesKey("delay_seconds")
+        val THRESHOLD_PERCENT = intPreferencesKey("threshold_percent")
 
         val COUNTDOWN_TARGET_WALL_MS = longPreferencesKey("countdown_target_wall_ms")
         val COUNTDOWN_TOTAL_SECONDS = intPreferencesKey("countdown_total_seconds")
@@ -57,6 +60,8 @@ class SettingsRepository(private val context: Context) {
             monitorMediaEnabled = prefs[Keys.MONITOR_MEDIA_ENABLED] ?: true,
             delaySeconds = (prefs[Keys.DELAY_SECONDS] ?: UserPreferences.DEFAULT_DELAY_SECONDS)
                 .coerceIn(MIN_DELAY_SECONDS, MAX_DELAY_SECONDS),
+            thresholdPercent = (prefs[Keys.THRESHOLD_PERCENT] ?: UserPreferences.DEFAULT_THRESHOLD_PERCENT)
+                .coerceIn(MIN_THRESHOLD_PERCENT, MAX_THRESHOLD_PERCENT),
         )
     }
 
@@ -78,6 +83,13 @@ class SettingsRepository(private val context: Context) {
         val clamped = seconds.coerceIn(MIN_DELAY_SECONDS, MAX_DELAY_SECONDS)
         context.dataStore.edit { prefs ->
             prefs[Keys.DELAY_SECONDS] = clamped
+        }
+    }
+
+    suspend fun setThresholdPercent(percent: Int) {
+        val clamped = percent.coerceIn(MIN_THRESHOLD_PERCENT, MAX_THRESHOLD_PERCENT)
+        context.dataStore.edit { prefs ->
+            prefs[Keys.THRESHOLD_PERCENT] = clamped
         }
     }
 
@@ -118,5 +130,7 @@ class SettingsRepository(private val context: Context) {
     companion object {
         const val MIN_DELAY_SECONDS = 10
         const val MAX_DELAY_SECONDS = 3600 // 60 dakika
+        const val MIN_THRESHOLD_PERCENT = 0
+        const val MAX_THRESHOLD_PERCENT = 95
     }
 }

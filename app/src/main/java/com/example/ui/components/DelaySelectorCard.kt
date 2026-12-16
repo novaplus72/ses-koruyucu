@@ -1,15 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,34 +17,47 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.SettingsRepository
 import com.example.ui.theme.LocalNeumorphicColors
+import kotlin.math.roundToInt
 
 private data class DelayPreset(
     val seconds: Int,
     val label: String,
+)
+
+private data class ThresholdPreset(
+    val percent: Int,
+    val label: String?,
 )
 
 private val DELAY_PRESETS = listOf(
@@ -66,28 +69,42 @@ private val DELAY_PRESETS = listOf(
     DelayPreset(900, "15 dk"),
 )
 
+private val THRESHOLD_PRESETS = listOf(
+    ThresholdPreset(0, null),
+    ThresholdPreset(50, "%50"),
+    ThresholdPreset(70, "%70"),
+    ThresholdPreset(85, "%85"),
+)
+
 @Composable
 fun DelaySelectorCard(
     selectedDelaySeconds: Int,
+    selectedThresholdPercent: Int,
     onSelectDelay: (Int) -> Unit,
+    onSelectThreshold: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showCustomDialog by remember { mutableStateOf(false) }
-    val isPreset = DELAY_PRESETS.any { it.seconds == selectedDelaySeconds }
+    val neu = LocalNeumorphicColors.current
+    var showCustomDelayDialog by remember { mutableStateOf(false) }
+    var showCustomThresholdDialog by remember { mutableStateOf(false) }
+
+    val isDelayPreset = DELAY_PRESETS.any { it.seconds == selectedDelaySeconds }
+    val isThresholdPreset = THRESHOLD_PRESETS.any { it.percent == selectedThresholdPercent }
 
     NeuCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("delay_selector_card"),
-        cornerRadius = 24.dp,
-        elevation = 7.dp,
+        cornerRadius = 22.dp,
+        elevation = 6.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // 1. Kompakt Tetikleme Eşiği Seçici (Amber vurgu)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -95,17 +112,17 @@ fun DelaySelectorCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Schedule,
+                        imageVector = Icons.Rounded.GraphicEq,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+                        tint = neu.thresholdAccent,
+                        modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        text = stringResource(R.string.delay_section_title),
-                        style = MaterialTheme.typography.titleMedium,
+                        text = stringResource(R.string.threshold_section_title),
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -114,11 +131,92 @@ fun DelaySelectorCard(
                 Box(
                     modifier = Modifier
                         .neuPressed(
-                            cornerRadius = 11.dp,
-                            depth = 3.dp,
-                            blurRadius = 6.dp,
+                            cornerRadius = 10.dp,
+                            depth = 2.dp,
+                            blurRadius = 4.dp,
                         )
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = if (selectedThresholdPercent == 0) {
+                            stringResource(R.string.threshold_current_zero)
+                        } else {
+                            stringResource(R.string.threshold_current_percent, selectedThresholdPercent)
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = neu.thresholdAccent,
+                        modifier = Modifier.testTag("selected_threshold_text"),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                THRESHOLD_PRESETS.forEach { preset ->
+                    val label = preset.label ?: stringResource(R.string.threshold_zero_preset)
+                    NeuRuleChip(
+                        label = label,
+                        selected = selectedThresholdPercent == preset.percent,
+                        accentColor = neu.thresholdAccent,
+                        onClick = { onSelectThreshold(preset.percent) },
+                        modifier = Modifier.testTag("threshold_chip_${preset.percent}"),
+                    )
+                }
+
+                NeuRuleChip(
+                    label = if (!isThresholdPreset) {
+                        "%$selectedThresholdPercent"
+                    } else {
+                        stringResource(R.string.delay_custom_button)
+                    },
+                    selected = !isThresholdPreset,
+                    accentColor = neu.thresholdAccent,
+                    leadingIcon = Icons.Rounded.Edit,
+                    onClick = { showCustomThresholdDialog = true },
+                    modifier = Modifier.testTag("threshold_chip_custom"),
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+
+            // 2. Kompakt Geri Sayım Süresi Seçici (Mavi vurgu)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Schedule,
+                        contentDescription = null,
+                        tint = neu.delayAccent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.delay_section_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .neuPressed(
+                            cornerRadius = 10.dp,
+                            depth = 2.dp,
+                            blurRadius = 4.dp,
+                        )
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
                 ) {
                     Text(
                         text = stringResource(
@@ -126,8 +224,8 @@ fun DelaySelectorCard(
                             formatReadableTurkishDuration(selectedDelaySeconds),
                         ),
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        color = neu.delayAccent,
                         modifier = Modifier.testTag("selected_delay_text"),
                     )
                 }
@@ -136,130 +234,118 @@ fun DelaySelectorCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DELAY_PRESETS.forEach { preset ->
-                    NeuDelayChip(
+                    NeuRuleChip(
                         label = preset.label,
                         selected = selectedDelaySeconds == preset.seconds,
+                        accentColor = neu.delayAccent,
                         onClick = { onSelectDelay(preset.seconds) },
                         modifier = Modifier.testTag("delay_chip_${preset.seconds}"),
                     )
                 }
 
-                NeuDelayChip(
-                    label = if (!isPreset) {
+                NeuRuleChip(
+                    label = if (!isDelayPreset) {
                         formatReadableTurkishDuration(selectedDelaySeconds)
                     } else {
                         stringResource(R.string.delay_custom_button)
                     },
-                    selected = !isPreset,
+                    selected = !isDelayPreset,
+                    accentColor = neu.delayAccent,
                     leadingIcon = Icons.Rounded.Edit,
-                    onClick = { showCustomDialog = true },
+                    onClick = { showCustomDelayDialog = true },
                     modifier = Modifier.testTag("delay_chip_custom"),
                 )
             }
         }
     }
 
-    if (showCustomDialog) {
+    if (showCustomDelayDialog) {
         CustomDelayDialog(
             initialSeconds = selectedDelaySeconds,
-            onDismiss = { showCustomDialog = false },
+            onDismiss = { showCustomDelayDialog = false },
             onConfirm = { newSeconds ->
                 onSelectDelay(newSeconds)
-                showCustomDialog = false
+                showCustomDelayDialog = false
+            },
+        )
+    }
+
+    if (showCustomThresholdDialog) {
+        CustomThresholdDialog(
+            initialPercent = selectedThresholdPercent,
+            accentColor = neu.thresholdAccent,
+            onDismiss = { showCustomThresholdDialog = false },
+            onConfirm = { newPercent ->
+                onSelectThreshold(newPercent)
+                showCustomThresholdDialog = false
             },
         )
     }
 }
 
 @Composable
-private fun NeuDelayChip(
+private fun NeuRuleChip(
     label: String,
     selected: Boolean,
+    accentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    leadingIcon: ImageVector? = null,
 ) {
     val neu = LocalNeumorphicColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.93f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "delay_chip_scale",
-    )
-    val labelColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        animationSpec = tween(220),
-        label = "delay_chip_color",
-    )
+    val labelColor = if (selected) accentColor else MaterialTheme.colorScheme.onSurface
 
     val chipModifier = if (selected || isPressed) {
         Modifier.neuPressed(
-            cornerRadius = 14.dp,
-            depth = 3.dp,
-            blurRadius = 6.dp,
+            cornerRadius = 12.dp,
+            depth = 2.dp,
+            blurRadius = 5.dp,
             surfaceColor = if (selected) {
-                androidx.compose.ui.graphics.lerp(
-                    neu.surfaceRecessed,
-                    MaterialTheme.colorScheme.primary,
-                    0.10f,
-                )
+                androidx.compose.ui.graphics.lerp(neu.surfaceRecessed, accentColor, 0.12f)
             } else {
                 neu.surfaceRecessed
             },
         )
     } else {
         Modifier.neuRaised(
-            cornerRadius = 14.dp,
-            elevation = 4.dp,
-            blurRadius = 7.dp,
+            cornerRadius = 12.dp,
+            elevation = 3.dp,
+            blurRadius = 6.dp,
         )
     }
 
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
             .then(chipModifier)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = MaterialTheme.colorScheme.primary),
+                indication = ripple(color = accentColor),
                 onClick = onClick,
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            AnimatedVisibility(
-                visible = selected,
-                enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(),
-                exit = scaleOut() + fadeOut(),
-            ) {
-                NeuStatusLed(color = MaterialTheme.colorScheme.primary, size = 7.dp)
-            }
-            if (!selected && leadingIcon != null) {
+            if (selected) {
+                NeuStatusLed(color = accentColor, size = 6.dp)
+            } else if (leadingIcon != null) {
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size(14.dp),
                 )
             }
             Text(
@@ -269,6 +355,83 @@ private fun NeuDelayChip(
             )
         }
     }
+}
+
+@Composable
+private fun CustomThresholdDialog(
+    initialPercent: Int,
+    accentColor: Color,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    val neu = LocalNeumorphicColors.current
+    var sliderValue by remember {
+        mutableFloatStateOf(
+            initialPercent.coerceIn(
+                SettingsRepository.MIN_THRESHOLD_PERCENT,
+                SettingsRepository.MAX_THRESHOLD_PERCENT,
+            ).toFloat(),
+        )
+    }
+    val selectedInt = (sliderValue.roundToInt() / 5 * 5).coerceIn(
+        SettingsRepository.MIN_THRESHOLD_PERCENT,
+        SettingsRepository.MAX_THRESHOLD_PERCENT,
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = neu.surfaceElevated,
+        title = {
+            Text(
+                text = stringResource(R.string.threshold_custom_dialog_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.threshold_custom_dialog_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = if (selectedInt == 0) {
+                        stringResource(R.string.threshold_current_zero)
+                    } else {
+                        stringResource(R.string.threshold_current_percent, selectedInt)
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                )
+                Slider(
+                    value = sliderValue,
+                    onValueChange = { sliderValue = it },
+                    valueRange = SettingsRepository.MIN_THRESHOLD_PERCENT.toFloat()..
+                        SettingsRepository.MAX_THRESHOLD_PERCENT.toFloat(),
+                    steps = 18,
+                    colors = SliderDefaults.colors(
+                        thumbColor = accentColor,
+                        activeTrackColor = accentColor,
+                    ),
+                    modifier = Modifier.testTag("custom_threshold_slider"),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(selectedInt) },
+                modifier = Modifier.testTag("custom_threshold_confirm_button"),
+            ) {
+                Text(stringResource(R.string.dialog_apply))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.dialog_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -287,7 +450,7 @@ private fun CustomDelayDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = neu.canvas,
+        containerColor = neu.surfaceElevated,
         title = {
             Text(
                 text = stringResource(R.string.delay_custom_dialog_title),

@@ -1,29 +1,6 @@
 package com.example.ui
 
 import android.media.AudioManager
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -35,11 +12,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -66,11 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -81,7 +52,6 @@ import com.example.ui.components.CountdownBanner
 import com.example.ui.components.DelaySelectorCard
 import com.example.ui.components.NeuCard
 import com.example.ui.components.NeuCircleIconButton
-import com.example.ui.components.NeuStaggeredEntrance
 import com.example.ui.components.NeuStatusLed
 import com.example.ui.components.PermissionsSummaryCard
 import com.example.ui.components.SetupGuideBottomSheet
@@ -96,6 +66,7 @@ fun MainScreen(
     onToggleAutoRestore: (Boolean) -> Unit,
     onToggleMonitorMedia: (Boolean) -> Unit,
     onSelectDelay: (Int) -> Unit,
+    onSelectThreshold: (Int) -> Unit,
     onCancelTimer: () -> Unit,
     onSetRingVolume: (Int) -> Unit,
     onSetNotificationVolume: (Int) -> Unit,
@@ -125,136 +96,119 @@ fun MainScreen(
                 modifier = Modifier
                     .widthIn(max = 720.dp)
                     .fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Neumorphic Donanım Başlığı
                 item {
-                    NeuStaggeredEntrance(index = 0) {
-                        NeuTopHeader(
-                            autoRestoreEnabled = uiState.autoRestoreEnabled,
-                            onOpenGuide = { showGuideSheet = true },
-                        )
-                    }
+                    NeuTopHeader(
+                        autoRestoreEnabled = uiState.autoRestoreEnabled,
+                        onOpenGuide = { showGuideSheet = true },
+                    )
                 }
 
-                // Olay Mesajı Bandı
-                item {
-                    AnimatedVisibility(
-                        visible = uiState.lastEventMessage != null,
-                        enter = fadeIn(tween(240)) + expandVertically(spring()),
-                        exit = fadeOut(tween(180)) + shrinkVertically(spring()),
-                    ) {
-                        uiState.lastEventMessage?.let { message ->
-                            val msgAccent = if (uiState.lastEventIsError) {
-                                MaterialTheme.colorScheme.tertiary
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            }
-                            NeuCard(
+                uiState.lastEventMessage?.let { message ->
+                    item {
+                        val msgAccent = if (uiState.lastEventIsError) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                        NeuCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("event_message_banner"),
+                            cornerRadius = 16.dp,
+                            elevation = 4.dp,
+                            accentGlow = msgAccent,
+                        ) {
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("event_message_banner"),
-                                cornerRadius = 18.dp,
-                                elevation = 5.dp,
-                                accentGlow = msgAccent,
+                                    .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                NeuStatusLed(color = msgAccent, size = 7.dp)
+                                Text(
+                                    text = message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                NeuCircleIconButton(
+                                    onClick = onDismissEventMessage,
+                                    size = 48.dp,
                                 ) {
-                                    NeuStatusLed(color = msgAccent, pulsing = true)
-                                    Text(
-                                        text = message,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f),
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = stringResource(R.string.dialog_close),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
                                     )
-                                    NeuCircleIconButton(
-                                        onClick = onDismissEventMessage,
-                                        size = 48.dp,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = stringResource(R.string.dialog_close),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // 3B Neumorphic Güç Kalkanı Konsolu (Hero)
                 item {
-                    NeuStaggeredEntrance(index = 1) {
-                        NeuMasterPowerDeck(
-                            enabled = uiState.autoRestoreEnabled,
-                            ringerMode = uiState.volumeSnapshot.ringerMode,
-                            monitorMediaEnabled = uiState.monitorMediaEnabled,
-                            onToggle = onToggleAutoRestore,
-                        )
-                    }
-                }
-
-                // Canlı Geri Sayım Kronometresi (Aktifken görünür)
-                item {
-                    CountdownBanner(
-                        visible = uiState.isCountdownActive,
-                        remainingSeconds = uiState.remainingSeconds,
-                        totalSeconds = uiState.totalCountdownSeconds,
-                        pendingRing = uiState.pendingRingRestore,
-                        pendingNotif = uiState.pendingNotifRestore,
-                        pendingMusic = uiState.pendingMusicRestore,
-                        pendingAlarm = uiState.pendingAlarmRestore,
-                        onCancelTimer = onCancelTimer,
+                    NeuMasterPowerDeck(
+                        enabled = uiState.autoRestoreEnabled,
+                        thresholdPercent = uiState.thresholdPercent,
+                        ringerMode = uiState.volumeSnapshot.ringerMode,
+                        monitorMediaEnabled = uiState.monitorMediaEnabled,
+                        onToggle = onToggleAutoRestore,
                     )
                 }
 
-                // Neumorphic 4 Kanallı Ses Mikseri
-                item {
-                    NeuStaggeredEntrance(index = 2) {
-                        VolumePanelCard(
-                            snapshot = uiState.volumeSnapshot,
-                            monitorMediaEnabled = uiState.monitorMediaEnabled,
-                            onToggleMonitorMedia = onToggleMonitorMedia,
-                            onSetRingVolume = onSetRingVolume,
-                            onSetNotificationVolume = onSetNotificationVolume,
-                            onSetMusicVolume = onSetMusicVolume,
-                            onSetAlarmVolume = onSetAlarmVolume,
+                if (uiState.isCountdownActive) {
+                    item {
+                        CountdownBanner(
+                            visible = true,
+                            remainingSeconds = uiState.remainingSeconds,
+                            totalSeconds = uiState.totalCountdownSeconds,
+                            pendingRing = uiState.pendingRingRestore,
+                            pendingNotif = uiState.pendingNotifRestore,
+                            pendingMusic = uiState.pendingMusicRestore,
+                            pendingAlarm = uiState.pendingAlarmRestore,
+                            onCancelTimer = onCancelTimer,
                         )
                     }
                 }
 
-                // Neumorphic Basmalı Süre Seçici
                 item {
-                    NeuStaggeredEntrance(index = 3) {
-                        DelaySelectorCard(
-                            selectedDelaySeconds = uiState.delaySeconds,
-                            onSelectDelay = onSelectDelay,
-                        )
-                    }
+                    VolumePanelCard(
+                        snapshot = uiState.volumeSnapshot,
+                        thresholdPercent = uiState.thresholdPercent,
+                        monitorMediaEnabled = uiState.monitorMediaEnabled,
+                        onToggleMonitorMedia = onToggleMonitorMedia,
+                        onSetRingVolume = onSetRingVolume,
+                        onSetNotificationVolume = onSetNotificationVolume,
+                        onSetMusicVolume = onSetMusicVolume,
+                        onSetAlarmVolume = onSetAlarmVolume,
+                    )
                 }
 
-                // Neumorphic İzinler ve Rehber Konsolu
                 item {
-                    NeuStaggeredEntrance(index = 4) {
-                        PermissionsSummaryCard(
-                            hasDndAccess = uiState.volumeSnapshot.hasNotificationPolicyAccess,
-                            hasNotificationPermission = uiState.hasNotificationPermission,
-                            isIgnoringBatteryOptimizations = uiState.isIgnoringBatteryOptimizations,
-                            onOpenDndSettings = onOpenDndSettings,
-                            onRequestNotificationPermission = onRequestNotificationPermission,
-                            onOpenBatterySettings = onOpenBatterySettings,
-                            onOpenSetupGuide = { showGuideSheet = true },
-                            modifier = Modifier.padding(bottom = 14.dp),
-                        )
-                    }
+                    DelaySelectorCard(
+                        selectedDelaySeconds = uiState.delaySeconds,
+                        selectedThresholdPercent = uiState.thresholdPercent,
+                        onSelectDelay = onSelectDelay,
+                        onSelectThreshold = onSelectThreshold,
+                    )
+                }
+
+                item {
+                    PermissionsSummaryCard(
+                        hasDndAccess = uiState.volumeSnapshot.hasNotificationPolicyAccess,
+                        hasNotificationPermission = uiState.hasNotificationPermission,
+                        isIgnoringBatteryOptimizations = uiState.isIgnoringBatteryOptimizations,
+                        onOpenDndSettings = onOpenDndSettings,
+                        onRequestNotificationPermission = onRequestNotificationPermission,
+                        onOpenBatterySettings = onOpenBatterySettings,
+                        onOpenSetupGuide = { showGuideSheet = true },
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
                 }
             }
         }
@@ -274,11 +228,11 @@ private fun NeuTopHeader(
     onOpenGuide: () -> Unit,
 ) {
     val neu = LocalNeumorphicColors.current
-    val statusColor by animateColorAsState(
-        targetValue = if (autoRestoreEnabled) neu.successAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(durationMillis = 300),
-        label = "header_status_color",
-    )
+    val statusColor = if (autoRestoreEnabled) {
+        neu.successAccent
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -287,15 +241,21 @@ private fun NeuTopHeader(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(42.dp)
                     .neuRaised(
-                        cornerRadius = 15.dp,
+                        cornerRadius = 13.dp,
                         elevation = 5.dp,
-                        blurRadius = 10.dp,
+                        blurRadius = 9.dp,
+                        surfaceColor = androidx.compose.ui.graphics.lerp(
+                            neu.surfaceElevated,
+                            MaterialTheme.colorScheme.primary,
+                            0.08f,
+                        ),
+                        accentBorder = MaterialTheme.colorScheme.primary,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -303,10 +263,10 @@ private fun NeuTopHeader(
                     imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(23.dp),
+                    modifier = Modifier.size(21.dp),
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 Text(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleLarge,
@@ -323,58 +283,52 @@ private fun NeuTopHeader(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
                 modifier = Modifier
                     .neuPressed(
-                        cornerRadius = 16.dp,
-                        depth = 3.dp,
-                        blurRadius = 6.dp,
+                        cornerRadius = 14.dp,
+                        depth = 2.dp,
+                        blurRadius = 5.dp,
+                        surfaceColor = if (autoRestoreEnabled) {
+                            androidx.compose.ui.graphics.lerp(neu.surfaceRecessed, neu.successAccent, 0.12f)
+                        } else {
+                            neu.surfaceRecessed
+                        },
                     )
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
                     .testTag("monitoring_status_badge"),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    NeuStatusLed(
-                        color = statusColor,
-                        pulsing = autoRestoreEnabled,
-                    )
-                    AnimatedContent(
-                        targetState = autoRestoreEnabled,
-                        transitionSpec = {
-                            (fadeIn(tween(200)) + slideInVertically { it / 2 }) togetherWith
-                                (fadeOut(tween(150)) + slideOutVertically { -it / 2 })
+                    NeuStatusLed(color = statusColor, size = 7.dp)
+                    Text(
+                        text = if (autoRestoreEnabled) {
+                            stringResource(R.string.status_monitoring_active)
+                        } else {
+                            stringResource(R.string.status_monitoring_paused)
                         },
-                        label = "header_status_text",
-                    ) { active ->
-                        Text(
-                            text = if (active) {
-                                stringResource(R.string.status_monitoring_active)
-                            } else {
-                                stringResource(R.string.status_monitoring_paused)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statusColor,
-                        )
-                    }
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = statusColor,
+                    )
                 }
             }
 
             NeuCircleIconButton(
                 onClick = onOpenGuide,
                 size = 48.dp,
+                tintGlow = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.testTag("setup_guide_button"),
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
                     contentDescription = stringResource(R.string.setup_guide_title),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(21.dp),
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -385,13 +339,14 @@ private fun NeuTopHeader(
 @Composable
 private fun NeuMasterPowerDeck(
     enabled: Boolean,
+    thresholdPercent: Int,
     ringerMode: Int,
     monitorMediaEnabled: Boolean,
     onToggle: (Boolean) -> Unit,
 ) {
     val neu = LocalNeumorphicColors.current
     val primaryColor = MaterialTheme.colorScheme.primary
-    val activeGlow = if (enabled) primaryColor else null
+    val activeGlow = if (enabled) neu.successAccent else null
     val ringerLabel = when (ringerMode) {
         AudioManager.RINGER_MODE_SILENT -> stringResource(R.string.ringer_mode_silent)
         AudioManager.RINGER_MODE_VIBRATE -> stringResource(R.string.ringer_mode_vibrate)
@@ -399,122 +354,58 @@ private fun NeuMasterPowerDeck(
     }
     val channelCount = if (monitorMediaEnabled) 4 else 3
 
-    val infiniteTransition = rememberInfiniteTransition(label = "power_halo")
-    val haloRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "halo_rotation",
-    )
-    val acousticPulse by infiniteTransition.animateFloat(
-        initialValue = 0.78f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "acoustic_pulse",
-    )
-
     NeuCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("master_toggle_card"),
-        cornerRadius = 28.dp,
-        elevation = 8.dp,
+        cornerRadius = 22.dp,
+        elevation = 6.dp,
         accentGlow = activeGlow,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             val interactionSource = remember { MutableInteractionSource() }
             val isPressed by interactionSource.collectIsPressedAsState()
-            val dialScale by animateFloatAsState(
-                targetValue = if (isPressed) 0.92f else 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-                label = "power_dial_scale",
-            )
-            val padColor by animateColorAsState(
-                targetValue = if (enabled) {
-                    androidx.compose.ui.graphics.lerp(neu.canvas, primaryColor, 0.14f)
-                } else {
-                    neu.surfaceRecessed
-                },
-                animationSpec = tween(durationMillis = 300),
-                label = "power_pad_color",
-            )
-            val iconColor by animateColorAsState(
-                targetValue = if (enabled) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                animationSpec = tween(durationMillis = 250),
-                label = "power_icon_color",
-            )
+            val padColor = if (enabled) {
+                androidx.compose.ui.graphics.lerp(neu.surfaceElevated, neu.successAccent, 0.14f)
+            } else {
+                neu.surfaceRecessed
+            }
+            val iconColor = if (enabled) neu.successAccent else MaterialTheme.colorScheme.onSurfaceVariant
 
             Box(
                 modifier = Modifier
-                    .size(96.dp)
+                    .size(72.dp)
                     .neuPressed(
-                        cornerRadius = 48.dp,
-                        depth = 5.dp,
-                        blurRadius = 10.dp,
+                        cornerRadius = 36.dp,
+                        depth = 4.dp,
+                        blurRadius = 7.dp,
                     )
-                    .padding(7.dp),
+                    .padding(6.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                if (enabled) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        // Yumuşak nefes alan dış akustik halka
-                        drawCircle(
-                            color = primaryColor.copy(alpha = 0.16f),
-                            radius = (size.minDimension / 2f) * acousticPulse.coerceAtMost(1.0f),
-                            style = Stroke(width = 6.dp.toPx()),
-                        )
-                        // Dönen ışıltılı tarama halkası
-                        rotate(degrees = haloRotation) {
-                            drawCircle(
-                                brush = Brush.sweepGradient(
-                                    colors = listOf(
-                                        primaryColor.copy(alpha = 0.15f),
-                                        primaryColor,
-                                        neu.successAccent,
-                                        primaryColor.copy(alpha = 0.15f),
-                                    ),
-                                ),
-                                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
-                            )
-                        }
-                    }
-                }
-
                 Box(
                     modifier = Modifier
-                        .size(68.dp)
-                        .graphicsLayer {
-                            scaleX = dialScale
-                            scaleY = dialScale
-                        }
+                        .size(58.dp)
                         .then(
                             if (enabled && !isPressed) {
                                 Modifier.neuRaised(
-                                    cornerRadius = 34.dp,
-                                    elevation = 5.dp,
-                                    blurRadius = 9.dp,
+                                    cornerRadius = 29.dp,
+                                    elevation = 4.dp,
+                                    blurRadius = 7.dp,
                                     surfaceColor = padColor,
+                                    accentBorder = neu.successAccent,
                                 )
                             } else {
                                 Modifier.neuPressed(
-                                    cornerRadius = 34.dp,
+                                    cornerRadius = 29.dp,
                                     depth = 3.dp,
-                                    blurRadius = 6.dp,
+                                    blurRadius = 5.dp,
                                     surfaceColor = padColor,
                                 )
                             },
@@ -522,7 +413,7 @@ private fun NeuMasterPowerDeck(
                         .clip(CircleShape)
                         .clickable(
                             interactionSource = interactionSource,
-                            indication = ripple(color = primaryColor),
+                            indication = ripple(color = neu.successAccent),
                             role = Role.Switch,
                             onClick = { onToggle(!enabled) },
                         )
@@ -531,31 +422,21 @@ private fun NeuMasterPowerDeck(
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        AnimatedContent(
-                            targetState = enabled,
-                            transitionSpec = {
-                                (scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn()) togetherWith
-                                    (scaleOut() + fadeOut())
-                            },
-                            label = "power_icon_anim",
-                        ) { active ->
-                            Icon(
-                                imageVector = if (active) Icons.Rounded.Shield else Icons.Rounded.PowerSettingsNew,
-                                contentDescription = stringResource(R.string.auto_restore_title),
-                                tint = iconColor,
-                                modifier = Modifier.size(26.dp),
-                            )
-                        }
+                        Icon(
+                            imageVector = if (enabled) Icons.Rounded.Shield else Icons.Rounded.PowerSettingsNew,
+                            contentDescription = stringResource(R.string.auto_restore_title),
+                            tint = iconColor,
+                            modifier = Modifier.size(22.dp),
+                        )
                         NeuStatusLed(
                             color = if (enabled) {
                                 neu.successAccent
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                             },
-                            size = 7.dp,
-                            pulsing = enabled,
+                            size = 6.dp,
                         )
                     }
                 }
@@ -563,7 +444,7 @@ private fun NeuMasterPowerDeck(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     text = stringResource(R.string.auto_restore_title),
@@ -571,41 +452,42 @@ private fun NeuMasterPowerDeck(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                AnimatedContent(
-                    targetState = enabled,
-                    transitionSpec = {
-                        fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+                Text(
+                    text = when {
+                        !enabled -> stringResource(R.string.idle_banner_disabled)
+                        thresholdPercent == 0 -> stringResource(R.string.idle_banner_active_zero)
+                        else -> stringResource(R.string.idle_banner_active, thresholdPercent)
                     },
-                    label = "power_desc_anim",
-                ) { active ->
-                    Text(
-                        text = if (active) {
-                            stringResource(R.string.idle_banner_active)
-                        } else {
-                            stringResource(R.string.idle_banner_disabled)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(2.dp))
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
 
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     NeuTelemetryPill(
-                        text = stringResource(R.string.neu_threshold_pill),
+                        text = if (thresholdPercent == 0) {
+                            stringResource(R.string.neu_threshold_zero_pill)
+                        } else {
+                            stringResource(R.string.neu_threshold_pill, thresholdPercent)
+                        },
+                        accentColor = neu.thresholdAccent,
                         highlighted = enabled,
                     )
                     NeuTelemetryPill(
                         text = stringResource(R.string.neu_channels_pill, channelCount),
+                        accentColor = primaryColor,
                         highlighted = enabled,
                     )
                     NeuTelemetryPill(
                         text = ringerLabel,
-                        highlighted = ringerMode == AudioManager.RINGER_MODE_NORMAL,
+                        accentColor = if (ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+                            neu.successAccent
+                        } else {
+                            MaterialTheme.colorScheme.tertiary
+                        },
+                        highlighted = true,
                     )
                 }
             }
@@ -616,30 +498,31 @@ private fun NeuMasterPowerDeck(
 @Composable
 private fun NeuTelemetryPill(
     text: String,
+    accentColor: Color,
     highlighted: Boolean,
 ) {
-    val textColor by animateColorAsState(
-        targetValue = if (highlighted) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = tween(durationMillis = 250),
-        label = "telemetry_pill_color",
-    )
+    val neu = LocalNeumorphicColors.current
+    val textColor = if (highlighted) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
+    val bg = if (highlighted) {
+        androidx.compose.ui.graphics.lerp(neu.surfaceRecessed, accentColor, 0.10f)
+    } else {
+        neu.surfaceRecessed
+    }
 
     Box(
         modifier = Modifier
             .neuPressed(
-                cornerRadius = 10.dp,
+                cornerRadius = 9.dp,
                 depth = 2.dp,
                 blurRadius = 4.dp,
+                surfaceColor = bg,
             )
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
             color = textColor,
         )
     }

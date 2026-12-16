@@ -1,20 +1,6 @@
 package com.example.ui.components
 
 import android.graphics.BlurMaskFilter
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,11 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -48,28 +31,26 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalNeumorphicColors
-import kotlinx.coroutines.delay
 
 /**
- * Yumuşak Neumorphic dışa kabartma (extruded) gölge efekti.
- * Üst-sol parlak ışık ve alt-sağ derin gölge + hafif yüzey eğimi ile 3B yumuşak donanım hissi verir.
+ * Beyaz porselen Neumorphic dışa kabartma gölge efekti (animasyonsuz, keskin ve net).
  */
 fun Modifier.neuRaised(
-    cornerRadius: Dp = 22.dp,
-    elevation: Dp = 7.dp,
-    blurRadius: Dp = 14.dp,
+    cornerRadius: Dp = 20.dp,
+    elevation: Dp = 6.dp,
+    blurRadius: Dp = 12.dp,
     surfaceColor: Color? = null,
+    accentBorder: Color? = null,
 ): Modifier = composed {
     val neu = LocalNeumorphicColors.current
-    val base = surfaceColor ?: neu.canvas
-    val topGrad = androidx.compose.ui.graphics.lerp(base, neu.surfaceElevated, 0.72f)
-    val bottomGrad = base
+    val base = surfaceColor ?: neu.surfaceElevated
+    val topGrad = base
+    val bottomGrad = androidx.compose.ui.graphics.lerp(base, neu.canvas, 0.24f)
 
     this.drawBehind {
         val offsetPx = elevation.toPx()
@@ -78,7 +59,7 @@ fun Modifier.neuRaised(
 
         drawIntoCanvas { canvas ->
             val lightPaint = Paint().apply { isAntiAlias = true }.asFrameworkPaint().apply {
-                color = neu.lightShadow.copy(alpha = 0.85f).toArgb()
+                color = neu.lightShadow.copy(alpha = 0.92f).toArgb()
                 maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
             }
             canvas.nativeCanvas.drawRoundRect(
@@ -115,13 +96,12 @@ fun Modifier.neuRaised(
             cornerRadius = CornerRadius(cornerPx, cornerPx),
         )
 
-        // Üst-sol ince parlak kenar yansıması
         drawRoundRect(
             brush = Brush.linearGradient(
                 colors = listOf(
-                    neu.borderSpecularity,
+                    accentBorder?.copy(alpha = 0.38f) ?: neu.borderSpecularity,
                     Color.Transparent,
-                    neu.darkShadow.copy(alpha = 0.16f),
+                    accentBorder?.copy(alpha = 0.22f) ?: neu.darkShadow.copy(alpha = 0.18f),
                 ),
                 start = Offset.Zero,
                 end = Offset(size.width, size.height),
@@ -136,9 +116,9 @@ fun Modifier.neuRaised(
  * Yumuşak Neumorphic içe oyulmuş (recessed / inset) gölge efekti.
  */
 fun Modifier.neuPressed(
-    cornerRadius: Dp = 18.dp,
-    depth: Dp = 5.dp,
-    blurRadius: Dp = 10.dp,
+    cornerRadius: Dp = 16.dp,
+    depth: Dp = 4.dp,
+    blurRadius: Dp = 8.dp,
     surfaceColor: Color? = null,
 ): Modifier = composed {
     val neu = LocalNeumorphicColors.current
@@ -164,28 +144,28 @@ fun Modifier.neuPressed(
                 val darkPaint = Paint().apply { isAntiAlias = true }.asFrameworkPaint().apply {
                     color = neu.darkShadow.copy(alpha = 0.85f).toArgb()
                     style = android.graphics.Paint.Style.STROKE
-                    strokeWidth = offsetPx * 1.8f
+                    strokeWidth = offsetPx * 1.75f
                     maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
                 }
                 canvas.nativeCanvas.drawRoundRect(
                     -offsetPx * 0.4f,
                     -offsetPx * 0.4f,
-                    size.width + offsetPx * 1.6f,
-                    size.height + offsetPx * 1.6f,
+                    size.width + offsetPx * 1.55f,
+                    size.height + offsetPx * 1.55f,
                     cornerPx,
                     cornerPx,
                     darkPaint,
                 )
 
                 val lightPaint = Paint().apply { isAntiAlias = true }.asFrameworkPaint().apply {
-                    color = neu.lightShadow.copy(alpha = 0.78f).toArgb()
+                    color = neu.lightShadow.copy(alpha = 0.86f).toArgb()
                     style = android.graphics.Paint.Style.STROKE
-                    strokeWidth = offsetPx * 1.6f
+                    strokeWidth = offsetPx * 1.55f
                     maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
                 }
                 canvas.nativeCanvas.drawRoundRect(
-                    -offsetPx * 1.6f,
-                    -offsetPx * 1.6f,
+                    -offsetPx * 1.55f,
+                    -offsetPx * 1.55f,
                     size.width + offsetPx * 0.4f,
                     size.height + offsetPx * 0.4f,
                     cornerPx,
@@ -200,38 +180,29 @@ fun Modifier.neuPressed(
 @Composable
 fun NeuCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 24.dp,
-    elevation: Dp = 7.dp,
+    cornerRadius: Dp = 20.dp,
+    elevation: Dp = 6.dp,
     pressed: Boolean = false,
     accentGlow: Color? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val neu = LocalNeumorphicColors.current
-    val targetBase by animateColorAsState(
-        targetValue = accentGlow?.let {
-            androidx.compose.ui.graphics.lerp(neu.canvas, it, 0.08f)
-        } ?: neu.canvas,
-        animationSpec = tween(durationMillis = 320),
-        label = "neu_card_base",
-    )
-
-    val targetElevation by animateDpAsState(
-        targetValue = if (pressed) 2.dp else elevation,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "neu_card_elev",
-    )
+    val base = accentGlow?.let {
+        androidx.compose.ui.graphics.lerp(neu.surfaceElevated, it, 0.035f)
+    } ?: neu.surfaceElevated
 
     val containerModifier = if (pressed) {
         modifier.neuPressed(
             cornerRadius = cornerRadius,
             depth = 4.dp,
-            surfaceColor = targetBase,
+            surfaceColor = neu.surfaceRecessed,
         )
     } else {
         modifier.neuRaised(
             cornerRadius = cornerRadius,
-            elevation = targetElevation,
-            surfaceColor = targetBase,
+            elevation = elevation,
+            surfaceColor = base,
+            accentBorder = accentGlow,
         )
     }
 
@@ -256,31 +227,18 @@ fun NeuCircleIconButton(
     val isPressed by interactionSource.collectIsPressedAsState()
     val effectivePressed = pressed || isPressed || !enabled
 
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.92f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "neu_circle_scale",
-    )
-
-    val bgColor by animateColorAsState(
-        targetValue = when {
-            !enabled -> neu.canvas.copy(alpha = 0.65f)
-            tintGlow != null -> androidx.compose.ui.graphics.lerp(neu.canvas, tintGlow, 0.14f)
-            else -> neu.canvas
-        },
-        animationSpec = tween(durationMillis = 220),
-        label = "neu_circle_bg",
-    )
+    val bgColor = when {
+        !enabled -> neu.surfaceRecessed.copy(alpha = 0.85f)
+        tintGlow != null -> androidx.compose.ui.graphics.lerp(neu.surfaceElevated, tintGlow, 0.08f)
+        else -> neu.surfaceElevated
+    }
 
     val depthModifier = if (effectivePressed) {
         Modifier.neuPressed(
             cornerRadius = size / 2f,
             depth = 3.dp,
             blurRadius = 6.dp,
-            surfaceColor = bgColor,
+            surfaceColor = if (!enabled) neu.surfaceRecessed.copy(alpha = 0.7f) else neu.surfaceRecessed,
         )
     } else {
         Modifier.neuRaised(
@@ -288,22 +246,19 @@ fun NeuCircleIconButton(
             elevation = 4.dp,
             blurRadius = 8.dp,
             surfaceColor = bgColor,
+            accentBorder = tintGlow,
         )
     }
 
     Box(
         modifier = modifier
             .size(size)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
             .then(depthModifier)
             .clip(CircleShape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = ripple(bounded = true, color = MaterialTheme.colorScheme.primary),
+                indication = ripple(bounded = true, color = tintGlow ?: MaterialTheme.colorScheme.primary),
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -315,66 +270,21 @@ fun NeuCircleIconButton(
 fun NeuStatusLed(
     color: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 9.dp,
-    pulsing: Boolean = false,
+    size: Dp = 8.dp,
 ) {
-    val pulseProgress = if (pulsing) {
-        val transition = rememberInfiniteTransition(label = "led_pulse")
-        val value by transition.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "led_glow",
-        )
-        value
-    } else {
-        0.65f
-    }
-
     Box(
         modifier = modifier
             .size(size)
             .drawBehind {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(color.copy(alpha = 0.75f * pulseProgress), Color.Transparent),
+                        colors = listOf(color.copy(alpha = 0.5f), Color.Transparent),
                     ),
-                    radius = this.size.minDimension * (0.85f + 0.35f * pulseProgress),
+                    radius = this.size.minDimension * 0.95f,
                 )
             }
-            .padding(1.5.dp)
+            .padding(1.dp)
             .clip(CircleShape)
             .background(color),
     )
-}
-
-@Composable
-fun NeuStaggeredEntrance(
-    index: Int,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(index * 45L)
-        visible = true
-    }
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)) +
-            slideInVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessLow,
-                ),
-                initialOffsetY = { it / 5 },
-            ),
-        modifier = modifier,
-    ) {
-        content()
-    }
 }

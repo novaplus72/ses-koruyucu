@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
                     onToggleAutoRestore = viewModel::setAutoRestoreEnabled,
                     onToggleMonitorMedia = viewModel::setMonitorMediaEnabled,
                     onSelectDelay = viewModel::setDelaySeconds,
+                    onSelectThreshold = viewModel::setThresholdPercent,
                     onCancelTimer = viewModel::cancelActiveTimer,
                     onSetRingVolume = viewModel::setRingVolume,
                     onSetNotificationVolume = viewModel::setNotificationVolume,

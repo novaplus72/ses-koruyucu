@@ -35,7 +35,6 @@ class VolumeWatchdogJobService : JobService() {
                     return@launch
                 }
 
-                // ContentUri işi tek kullanımlıktır; tetiklenince hemen yenisini kur
                 if (jobId == JobSchedulerHelper.JOB_ID_CONTENT_OBSERVER) {
                     JobSchedulerHelper.scheduleContentTriggerJob(applicationContext)
                 }
@@ -43,7 +42,12 @@ class VolumeWatchdogJobService : JobService() {
 
                 val fgsStarted = tryStartMonitorService()
                 if (!fgsStarted) {
-                    evaluateInBackgroundWithoutFgs(repo, prefs.delaySeconds, prefs.monitorMediaEnabled)
+                    evaluateInBackgroundWithoutFgs(
+                        repo = repo,
+                        delaySeconds = prefs.delaySeconds,
+                        monitorMediaEnabled = prefs.monitorMediaEnabled,
+                        thresholdPercent = prefs.thresholdPercent,
+                    )
                 }
             } finally {
                 jobFinished(params, false)
@@ -78,6 +82,7 @@ class VolumeWatchdogJobService : JobService() {
         repo: SettingsRepository,
         delaySeconds: Int,
         monitorMediaEnabled: Boolean,
+        thresholdPercent: Int,
     ) {
         val audioController = AudioController(applicationContext)
         val snapshot = audioController.readSnapshot()
@@ -92,10 +97,10 @@ class VolumeWatchdogJobService : JobService() {
 
         val transition = stateMachine.evaluate(
             autoRestoreEnabled = true,
-            ringIsLow = snapshot.isRingBelowThreshold,
-            notifIsLow = snapshot.isNotificationBelowThreshold,
-            musicIsLow = monitorMediaEnabled && snapshot.isMusicBelowThreshold,
-            alarmIsLow = snapshot.isAlarmBelowThreshold,
+            ringIsLow = snapshot.isRingBelowThreshold(thresholdPercent),
+            notifIsLow = snapshot.isNotificationBelowThreshold(thresholdPercent),
+            musicIsLow = monitorMediaEnabled && snapshot.isMusicBelowThreshold(thresholdPercent),
+            alarmIsLow = snapshot.isAlarmBelowThreshold(thresholdPercent),
             delaySeconds = delaySeconds,
             nowElapsedMs = nowElapsed,
         )
@@ -122,6 +127,7 @@ class VolumeWatchdogJobService : JobService() {
                     restoreNotification = transition.restoreNotification,
                     restoreMusic = transition.restoreMusic,
                     restoreAlarm = transition.restoreAlarm,
+                    thresholdPercent = thresholdPercent,
                 )
                 if (result is RestoreResult.Restored) {
                     NotificationHelper.createChannels(applicationContext)

@@ -172,15 +172,20 @@ class CountdownStateMachineTest {
             ringerMode = android.media.AudioManager.RINGER_MODE_NORMAL,
         )
         assertEquals(80, snapshot.ringPercent)
-        assertTrue(snapshot.isRingBelowThreshold)
+        assertTrue(snapshot.isRingBelowThreshold(85))
 
         assertEquals(87, snapshot.notificationPercent)
-        assertFalse(snapshot.isNotificationBelowThreshold)
+        assertFalse(snapshot.isNotificationBelowThreshold(85))
 
-        assertTrue(snapshot.isMusicBelowThreshold)
+        assertTrue(snapshot.isMusicBelowThreshold(85))
 
         assertEquals(71, snapshot.alarmPercent)
-        assertTrue(snapshot.isAlarmBelowThreshold)
+        assertTrue(snapshot.isAlarmBelowThreshold(85))
+
+        // Özel eşik %50 iken %80, %87 ve %71 tetiklemez; %0 eşiği yalnızca tam sessizde tetikler
+        assertFalse(snapshot.isRingBelowThreshold(50))
+        assertFalse(snapshot.isAlarmBelowThreshold(50))
+        assertFalse(snapshot.isRingBelowThreshold(0))
     }
 
     @Test
@@ -201,12 +206,14 @@ class CountdownStateMachineTest {
             ringerMode = android.media.AudioManager.RINGER_MODE_VIBRATE,
         )
         assertTrue(vibrateSnapshot.isRingZero)
-        assertTrue(vibrateSnapshot.isRingBelowThreshold)
+        assertTrue(vibrateSnapshot.isRingBelowThreshold(85))
+        assertTrue(vibrateSnapshot.isRingBelowThreshold(0))
         assertEquals(0, vibrateSnapshot.ringPercent)
         assertFalse(vibrateSnapshot.isNotificationZero)
-        assertFalse(vibrateSnapshot.isNotificationBelowThreshold)
+        assertFalse(vibrateSnapshot.isNotificationBelowThreshold(85))
         assertTrue(vibrateSnapshot.isMusicZero)
-        assertFalse(vibrateSnapshot.isAlarmBelowThreshold)
+        assertTrue(vibrateSnapshot.isMusicBelowThreshold(0))
+        assertFalse(vibrateSnapshot.isAlarmBelowThreshold(85))
 
         val mutedNotifSnapshot = VolumeSnapshot(
             ringVolume = 14,
@@ -219,7 +226,7 @@ class CountdownStateMachineTest {
         )
         assertFalse(mutedNotifSnapshot.isRingZero)
         assertTrue(mutedNotifSnapshot.isNotificationZero)
-        assertTrue(mutedNotifSnapshot.isNotificationBelowThreshold)
+        assertTrue(mutedNotifSnapshot.isNotificationBelowThreshold(85))
         assertEquals(0, mutedNotifSnapshot.notificationPercent)
     }
 

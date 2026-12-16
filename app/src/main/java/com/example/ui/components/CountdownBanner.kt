@@ -1,23 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -53,7 +35,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -78,275 +59,232 @@ fun CountdownBanner(
     onCancelTimer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(260)) + expandVertically(spring(dampingRatio = Spring.DampingRatioLowBouncy)),
-        exit = fadeOut(tween(180)) + shrinkVertically(spring()),
-        modifier = modifier,
+    if (!visible) return
+
+    val neu = LocalNeumorphicColors.current
+    val alertAccent = MaterialTheme.colorScheme.tertiary
+    val formattedTime = NotificationHelper.formatDurationMmSs(remainingSeconds)
+    val progress = if (totalSeconds > 0) {
+        (remainingSeconds.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
+    val activeStreams = buildList {
+        if (pendingRing) add(stringResource(R.string.countdown_streams_ring) to neu.ringAccent)
+        if (pendingNotif) add(stringResource(R.string.countdown_streams_notification) to neu.notificationAccent)
+        if (pendingAlarm) add(stringResource(R.string.countdown_streams_alarm) to neu.alarmAccent)
+        if (pendingMusic) add(stringResource(R.string.countdown_streams_music) to neu.mediaAccent)
+    }.ifEmpty {
+        listOf(stringResource(R.string.countdown_streams_ring) to neu.ringAccent)
+    }
+
+    NeuCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("countdown_banner_card"),
+        cornerRadius = 22.dp,
+        elevation = 6.dp,
+        accentGlow = alertAccent,
     ) {
-        val neu = LocalNeumorphicColors.current
-        val alertAccent = MaterialTheme.colorScheme.tertiary
-        val formattedTime = NotificationHelper.formatDurationMmSs(remainingSeconds)
-        val rawFraction = if (totalSeconds > 0) {
-            (remainingSeconds.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-        val animatedProgress by animateFloatAsState(
-            targetValue = rawFraction,
-            animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
-            label = "countdown_progress",
-        )
-
-        val infiniteTransition = rememberInfiniteTransition(label = "countdown_heartbeat")
-        val timerPulse by infiniteTransition.animateFloat(
-            initialValue = 0.94f,
-            targetValue = 1.15f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "timer_icon_pulse",
-        )
-
-        val activeLabels = buildList {
-            if (pendingRing) add(stringResource(R.string.countdown_streams_ring))
-            if (pendingNotif) add(stringResource(R.string.countdown_streams_notification))
-            if (pendingAlarm) add(stringResource(R.string.countdown_streams_alarm))
-            if (pendingMusic) add(stringResource(R.string.countdown_streams_music))
-        }.ifEmpty {
-            listOf(stringResource(R.string.countdown_streams_ring))
-        }
-
-        NeuCard(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("countdown_banner_card"),
-            cornerRadius = 26.dp,
-            elevation = 8.dp,
-            accentGlow = alertAccent,
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                Box(
+                    modifier = Modifier
+                        .size(92.dp)
+                        .neuPressed(
+                            cornerRadius = 46.dp,
+                            depth = 4.dp,
+                            blurRadius = 8.dp,
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    // İçe oyulmuş dairesel Neumorphic kronometre yuvası
-                    Box(
+                    Canvas(
                         modifier = Modifier
-                            .size(110.dp)
-                            .neuPressed(
-                                cornerRadius = 55.dp,
-                                depth = 6.dp,
-                                blurRadius = 12.dp,
-                            ),
-                        contentAlignment = Alignment.Center,
+                            .fillMaxSize()
+                            .padding(8.dp),
                     ) {
-                        Canvas(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(10.dp),
-                        ) {
-                            val strokePx = 7.dp.toPx()
-                            val center = Offset(size.width / 2f, size.height / 2f)
-                            val radius = (size.minDimension - strokePx) / 2f
+                        val strokePx = 6.dp.toPx()
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val radius = (size.minDimension - strokePx) / 2f
 
-                            // 24 ince kronometre kadran çizgisi
-                            val tickCount = 24
-                            for (i in 0 until tickCount) {
-                                val angleRad = (i * (360.0 / tickCount) - 90.0) * (PI / 180.0)
-                                val tickStart = radius - 8.dp.toPx()
-                                val tickEnd = radius - 5.dp.toPx()
-                                val isMajor = i % 6 == 0
-                                drawLine(
-                                    color = neu.darkShadow.copy(alpha = if (isMajor) 0.55f else 0.25f),
-                                    start = Offset(
-                                        center.x + (tickStart * cos(angleRad)).toFloat(),
-                                        center.y + (tickStart * sin(angleRad)).toFloat(),
-                                    ),
-                                    end = Offset(
-                                        center.x + (tickEnd * cos(angleRad)).toFloat(),
-                                        center.y + (tickEnd * sin(angleRad)).toFloat(),
-                                    ),
-                                    strokeWidth = if (isMajor) 1.8.dp.toPx() else 1.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                )
-                            }
-
-                            // Kanal izi
-                            drawArc(
-                                color = neu.darkShadow.copy(alpha = 0.28f),
-                                startAngle = -90f,
-                                sweepAngle = 360f,
-                                useCenter = false,
-                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                            )
-                            // Işıltılı geri sayım yayı
-                            drawArc(
-                                brush = Brush.sweepGradient(
-                                    colors = listOf(
-                                        alertAccent.copy(alpha = 0.72f),
-                                        alertAccent,
-                                        alertAccent,
-                                    ),
+                        val tickCount = 24
+                        for (i in 0 until tickCount) {
+                            val angleRad = (i * (360.0 / tickCount) - 90.0) * (PI / 180.0)
+                            val tickStart = radius - 7.dp.toPx()
+                            val tickEnd = radius - 4.dp.toPx()
+                            val isMajor = i % 6 == 0
+                            drawLine(
+                                color = neu.darkShadow.copy(alpha = if (isMajor) 0.55f else 0.25f),
+                                start = Offset(
+                                    center.x + (tickStart * cos(angleRad)).toFloat(),
+                                    center.y + (tickStart * sin(angleRad)).toFloat(),
                                 ),
-                                startAngle = -90f,
-                                sweepAngle = 360f * animatedProgress,
-                                useCenter = false,
-                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                                end = Offset(
+                                    center.x + (tickEnd * cos(angleRad)).toFloat(),
+                                    center.y + (tickEnd * sin(angleRad)).toFloat(),
+                                ),
+                                strokeWidth = if (isMajor) 1.5.dp.toPx() else 1.dp.toPx(),
+                                cap = StrokeCap.Round,
                             )
                         }
 
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(1.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Timer,
-                                contentDescription = null,
-                                tint = alertAccent,
-                                modifier = Modifier
-                                    .size(15.dp)
-                                    .graphicsLayer {
-                                        scaleX = timerPulse
-                                        scaleY = timerPulse
-                                    },
-                            )
-                            AnimatedContent(
-                                targetState = formattedTime,
-                                transitionSpec = {
-                                    (fadeIn(tween(180)) + slideInVertically { it / 3 }) togetherWith
-                                        (fadeOut(tween(120)) + slideOutVertically { -it / 3 })
-                                },
-                                label = "countdown_digits",
-                            ) { timeText ->
-                                Text(
-                                    text = timeText,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.testTag("countdown_timer_text"),
-                                )
-                            }
-                        }
+                        drawArc(
+                            color = neu.darkShadow.copy(alpha = 0.26f),
+                            startAngle = -90f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                        )
+                        drawArc(
+                            brush = Brush.sweepGradient(
+                                colors = listOf(
+                                    alertAccent.copy(alpha = 0.72f),
+                                    alertAccent,
+                                    alertAccent,
+                                ),
+                            ),
+                            startAngle = -90f,
+                            sweepAngle = 360f * progress,
+                            useCenter = false,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                        )
                     }
 
                     Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            NeuStatusLed(color = alertAccent, pulsing = true)
-                            Text(
-                                text = stringResource(R.string.countdown_active_badge),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = alertAccent,
-                            )
-                        }
-
-                        Text(
-                            text = stringResource(R.string.countdown_message_format, formattedTime),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                        Icon(
+                            imageVector = Icons.Rounded.Timer,
+                            contentDescription = null,
+                            tint = alertAccent,
+                            modifier = Modifier.size(14.dp),
                         )
-
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            activeLabels.forEach { label ->
-                                Box(
-                                    modifier = Modifier
-                                        .neuPressed(
-                                            cornerRadius = 10.dp,
-                                            depth = 2.dp,
-                                            blurRadius = 4.dp,
-                                        )
-                                        .padding(horizontal = 9.dp, vertical = 4.dp),
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = alertAccent,
-                                    )
-                                }
-                            }
-                        }
+                        Text(
+                            text = formattedTime,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.testTag("countdown_timer_text"),
+                        )
                     }
                 }
 
-                // Kabartmalı Neumorphic İptal Butonu (Basma Fiziği ile)
-                val cancelInteraction = remember { MutableInteractionSource() }
-                val cancelPressed by cancelInteraction.collectIsPressedAsState()
-                val cancelScale by animateFloatAsState(
-                    targetValue = if (cancelPressed) 0.96f else 1f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                    label = "cancel_btn_scale",
-                )
-                val cancelBg = androidx.compose.ui.graphics.lerp(neu.canvas, alertAccent, 0.16f)
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 50.dp)
-                        .graphicsLayer {
-                            scaleX = cancelScale
-                            scaleY = cancelScale
-                        }
-                        .then(
-                            if (cancelPressed) {
-                                Modifier.neuPressed(
-                                    cornerRadius = 16.dp,
-                                    depth = 3.dp,
-                                    blurRadius = 6.dp,
-                                    surfaceColor = cancelBg,
-                                )
-                            } else {
-                                Modifier.neuRaised(
-                                    cornerRadius = 16.dp,
-                                    elevation = 5.dp,
-                                    blurRadius = 10.dp,
-                                    surfaceColor = cancelBg,
-                                )
-                            },
-                        )
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(
-                            interactionSource = cancelInteraction,
-                            indication = ripple(color = alertAccent),
-                            onClick = onCancelTimer,
-                        )
-                        .testTag("cancel_timer_button"),
-                    contentAlignment = Alignment.Center,
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Cancel,
-                            contentDescription = null,
-                            tint = alertAccent,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        NeuStatusLed(color = alertAccent, size = 7.dp)
                         Text(
-                            text = stringResource(R.string.countdown_cancel_button),
+                            text = stringResource(R.string.countdown_active_badge),
                             style = MaterialTheme.typography.labelLarge,
                             color = alertAccent,
                         )
                     }
+
+                    Text(
+                        text = stringResource(R.string.countdown_message_format, formattedTime),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        activeStreams.forEach { (label, streamColor) ->
+                            Box(
+                                modifier = Modifier
+                                    .neuPressed(
+                                        cornerRadius = 9.dp,
+                                        depth = 2.dp,
+                                        blurRadius = 4.dp,
+                                        surfaceColor = androidx.compose.ui.graphics.lerp(
+                                            neu.surfaceRecessed,
+                                            streamColor,
+                                            0.10f,
+                                        ),
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = streamColor,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            val cancelInteraction = remember { MutableInteractionSource() }
+            val cancelPressed by cancelInteraction.collectIsPressedAsState()
+            val cancelBg = androidx.compose.ui.graphics.lerp(neu.surfaceElevated, alertAccent, 0.14f)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .then(
+                        if (cancelPressed) {
+                            Modifier.neuPressed(
+                                cornerRadius = 14.dp,
+                                depth = 3.dp,
+                                blurRadius = 5.dp,
+                                surfaceColor = cancelBg,
+                            )
+                        } else {
+                            Modifier.neuRaised(
+                                cornerRadius = 14.dp,
+                                elevation = 4.dp,
+                                blurRadius = 8.dp,
+                                surfaceColor = cancelBg,
+                                accentBorder = alertAccent,
+                            )
+                        },
+                    )
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(
+                        interactionSource = cancelInteraction,
+                        indication = ripple(color = alertAccent),
+                        onClick = onCancelTimer,
+                    )
+                    .testTag("cancel_timer_button"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Cancel,
+                        contentDescription = null,
+                        tint = alertAccent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.countdown_cancel_button),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = alertAccent,
+                    )
                 }
             }
         }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.os.PowerManager
 import android.os.SystemClock
+import com.example.data.UserPreferences
 import kotlin.math.roundToInt
 
 data class VolumeSnapshot(
@@ -49,17 +50,21 @@ data class VolumeSnapshot(
     val isAlarmZero: Boolean
         get() = alarmVolume <= 0 || isAlarmMuted
 
-    val isRingBelowThreshold: Boolean
-        get() = isRingZero || ringPercent < AudioController.TRIGGER_THRESHOLD_PERCENT
+    fun isRingBelowThreshold(thresholdPercent: Int): Boolean {
+        return isRingZero || (thresholdPercent > 0 && ringPercent < thresholdPercent)
+    }
 
-    val isNotificationBelowThreshold: Boolean
-        get() = isNotificationZero || notificationPercent < AudioController.TRIGGER_THRESHOLD_PERCENT
+    fun isNotificationBelowThreshold(thresholdPercent: Int): Boolean {
+        return isNotificationZero || (thresholdPercent > 0 && notificationPercent < thresholdPercent)
+    }
 
-    val isMusicBelowThreshold: Boolean
-        get() = isMusicZero || musicPercent < AudioController.TRIGGER_THRESHOLD_PERCENT
+    fun isMusicBelowThreshold(thresholdPercent: Int): Boolean {
+        return isMusicZero || (thresholdPercent > 0 && musicPercent < thresholdPercent)
+    }
 
-    val isAlarmBelowThreshold: Boolean
-        get() = isAlarmZero || alarmPercent < AudioController.TRIGGER_THRESHOLD_PERCENT
+    fun isAlarmBelowThreshold(thresholdPercent: Int): Boolean {
+        return isAlarmZero || (thresholdPercent > 0 && alarmPercent < thresholdPercent)
+    }
 }
 
 sealed interface RestoreResult {
@@ -171,12 +176,13 @@ class AudioController(private val context: Context) {
         restoreNotification: Boolean,
         restoreMusic: Boolean = false,
         restoreAlarm: Boolean = false,
+        thresholdPercent: Int = UserPreferences.DEFAULT_THRESHOLD_PERCENT,
     ): RestoreResult {
         val current = readSnapshot()
-        val shouldRestoreRing = restoreRing && current.isRingBelowThreshold
-        val shouldRestoreNotif = restoreNotification && current.isNotificationBelowThreshold
-        val shouldRestoreMusic = restoreMusic && current.isMusicBelowThreshold
-        val shouldRestoreAlarm = restoreAlarm && current.isAlarmBelowThreshold
+        val shouldRestoreRing = restoreRing && current.isRingBelowThreshold(thresholdPercent)
+        val shouldRestoreNotif = restoreNotification && current.isNotificationBelowThreshold(thresholdPercent)
+        val shouldRestoreMusic = restoreMusic && current.isMusicBelowThreshold(thresholdPercent)
+        val shouldRestoreAlarm = restoreAlarm && current.isAlarmBelowThreshold(thresholdPercent)
 
         if (!shouldRestoreRing && !shouldRestoreNotif && !shouldRestoreMusic && !shouldRestoreAlarm) {
             return RestoreResult.AlreadyAboveThreshold
@@ -234,9 +240,5 @@ class AudioController(private val context: Context) {
         } catch (e: Exception) {
             RestoreResult.Failed(e.localizedMessage ?: "Bilinmeyen hata")
         }
-    }
-
-    companion object {
-        const val TRIGGER_THRESHOLD_PERCENT = 85
     }
 }

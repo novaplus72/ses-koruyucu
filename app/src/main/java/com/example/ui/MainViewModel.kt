@@ -36,6 +36,7 @@ data class MainUiState(
     val autoRestoreEnabled: Boolean = true,
     val monitorMediaEnabled: Boolean = true,
     val delaySeconds: Int = UserPreferences.DEFAULT_DELAY_SECONDS,
+    val thresholdPercent: Int = UserPreferences.DEFAULT_THRESHOLD_PERCENT,
     val volumeSnapshot: VolumeSnapshot = VolumeSnapshot(),
     val isServiceRunning: Boolean = false,
     val isCountdownActive: Boolean = false,
@@ -94,6 +95,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             autoRestoreEnabled = prefs.autoRestoreEnabled,
             monitorMediaEnabled = prefs.monitorMediaEnabled,
             delaySeconds = prefs.delaySeconds,
+            thresholdPercent = prefs.thresholdPercent,
             volumeSnapshot = effectiveSnapshot,
             isServiceRunning = serviceState.isServiceRunning,
             isCountdownActive = serviceState.isCountdownActive && prefs.autoRestoreEnabled,
@@ -172,6 +174,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setDelaySeconds(seconds: Int) {
         viewModelScope.launch {
             settingsRepository.setDelaySeconds(seconds)
+        }
+    }
+
+    fun setThresholdPercent(percent: Int) {
+        viewModelScope.launch {
+            settingsRepository.setThresholdPercent(percent)
+            notifyServiceRefresh()
         }
     }
 

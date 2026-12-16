@@ -1,17 +1,6 @@
 package com.example.ui.components
 
 import android.media.AudioManager
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,14 +44,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.audio.AudioController
 import com.example.audio.VolumeSnapshot
 import com.example.ui.theme.LocalNeumorphicColors
 import kotlin.math.roundToInt
@@ -70,6 +57,7 @@ import kotlin.math.roundToInt
 @Composable
 fun VolumePanelCard(
     snapshot: VolumeSnapshot,
+    thresholdPercent: Int,
     monitorMediaEnabled: Boolean,
     onToggleMonitorMedia: (Boolean) -> Unit,
     onSetRingVolume: (Int) -> Unit,
@@ -85,24 +73,20 @@ fun VolumePanelCard(
         else -> stringResource(R.string.ringer_mode_normal)
     }
     val ringerNormal = snapshot.ringerMode == AudioManager.RINGER_MODE_NORMAL
-    val ringerColor by animateColorAsState(
-        targetValue = if (ringerNormal) neu.successAccent else MaterialTheme.colorScheme.tertiary,
-        animationSpec = tween(250),
-        label = "ringer_badge_color",
-    )
+    val ringerColor = if (ringerNormal) neu.successAccent else MaterialTheme.colorScheme.tertiary
 
     NeuCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("volume_panel_card"),
-        cornerRadius = 26.dp,
-        elevation = 8.dp,
+        cornerRadius = 22.dp,
+        elevation = 6.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -111,7 +95,7 @@ fun VolumePanelCard(
             ) {
                 Text(
                     text = stringResource(R.string.volume_section_title),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -119,24 +103,21 @@ fun VolumePanelCard(
                 Box(
                     modifier = Modifier
                         .neuPressed(
-                            cornerRadius = 12.dp,
-                            depth = 3.dp,
-                            blurRadius = 6.dp,
+                            cornerRadius = 10.dp,
+                            depth = 2.dp,
+                            blurRadius = 4.dp,
                         )
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        NeuStatusLed(
-                            color = ringerColor,
-                            size = 7.dp,
-                            pulsing = !ringerNormal,
-                        )
+                        NeuStatusLed(color = ringerColor, size = 6.dp)
                         Text(
                             text = stringResource(R.string.ringer_mode_label, ringerLabel),
                             style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
                             color = ringerColor,
                         )
                     }
@@ -148,6 +129,8 @@ fun VolumePanelCard(
                 currentVolume = snapshot.ringVolume,
                 maxVolume = snapshot.ringMaxVolume,
                 percent = snapshot.ringPercent,
+                thresholdPercent = thresholdPercent,
+                channelAccent = neu.ringAccent,
                 icon = Icons.Rounded.RingVolume,
                 testTagPrefix = "ring_volume",
                 onVolumeChange = onSetRingVolume,
@@ -158,6 +141,8 @@ fun VolumePanelCard(
                 currentVolume = snapshot.notificationVolume,
                 maxVolume = snapshot.notificationMaxVolume,
                 percent = snapshot.notificationPercent,
+                thresholdPercent = thresholdPercent,
+                channelAccent = neu.notificationAccent,
                 icon = Icons.Rounded.NotificationsActive,
                 testTagPrefix = "notification_volume",
                 onVolumeChange = onSetNotificationVolume,
@@ -168,6 +153,8 @@ fun VolumePanelCard(
                 currentVolume = snapshot.alarmVolume,
                 maxVolume = snapshot.alarmMaxVolume,
                 percent = snapshot.alarmPercent,
+                thresholdPercent = thresholdPercent,
+                channelAccent = neu.alarmAccent,
                 icon = Icons.Rounded.Alarm,
                 testTagPrefix = "alarm_volume",
                 onVolumeChange = onSetAlarmVolume,
@@ -178,6 +165,8 @@ fun VolumePanelCard(
                 currentVolume = snapshot.musicVolume,
                 maxVolume = snapshot.musicMaxVolume,
                 percent = snapshot.musicPercent,
+                thresholdPercent = thresholdPercent,
+                channelAccent = neu.mediaAccent,
                 icon = Icons.Rounded.MusicNote,
                 testTagPrefix = "music_volume",
                 highlightBelowThreshold = monitorMediaEnabled,
@@ -185,57 +174,54 @@ fun VolumePanelCard(
                 headerExtra = {
                     val mediaInteraction = remember { MutableInteractionSource() }
                     val mediaPressed by mediaInteraction.collectIsPressedAsState()
-                    val mediaScale by animateFloatAsState(
-                        targetValue = if (mediaPressed) 0.92f else 1f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "media_toggle_scale",
-                    )
                     val toggleModifier = if (monitorMediaEnabled || mediaPressed) {
                         Modifier.neuPressed(
-                            cornerRadius = 11.dp,
-                            depth = 3.dp,
-                            blurRadius = 5.dp,
+                            cornerRadius = 10.dp,
+                            depth = 2.dp,
+                            blurRadius = 4.dp,
+                            surfaceColor = if (monitorMediaEnabled) {
+                                androidx.compose.ui.graphics.lerp(neu.surfaceRecessed, neu.mediaAccent, 0.14f)
+                            } else {
+                                neu.surfaceRecessed
+                            },
                         )
                     } else {
                         Modifier.neuRaised(
-                            cornerRadius = 11.dp,
+                            cornerRadius = 10.dp,
                             elevation = 3.dp,
-                            blurRadius = 6.dp,
+                            blurRadius = 5.dp,
                         )
                     }
                     Box(
                         modifier = Modifier
-                            .graphicsLayer {
-                                scaleX = mediaScale
-                                scaleY = mediaScale
-                            }
                             .then(toggleModifier)
-                            .clip(RoundedCornerShape(11.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .clickable(
                                 interactionSource = mediaInteraction,
-                                indication = ripple(color = MaterialTheme.colorScheme.primary),
+                                indication = ripple(color = neu.mediaAccent),
                                 onClick = { onToggleMonitorMedia(!monitorMediaEnabled) },
                             )
-                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                             .testTag("monitor_media_toggle"),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             if (monitorMediaEnabled) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = neu.mediaAccent,
                                     modifier = Modifier.size(12.dp),
                                 )
                             }
                             Text(
                                 text = stringResource(R.string.media_monitor_toggle),
                                 style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
                                 color = if (monitorMediaEnabled) {
-                                    MaterialTheme.colorScheme.primary
+                                    neu.mediaAccent
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -255,6 +241,8 @@ private fun NeuVolumeChannelBay(
     currentVolume: Int,
     maxVolume: Int,
     percent: Int,
+    thresholdPercent: Int,
+    channelAccent: Color,
     icon: ImageVector,
     testTagPrefix: String,
     highlightBelowThreshold: Boolean = true,
@@ -264,52 +252,35 @@ private fun NeuVolumeChannelBay(
     val neu = LocalNeumorphicColors.current
     val isZero = currentVolume <= 0
     val isBelowThreshold = isZero ||
-        (highlightBelowThreshold && percent < AudioController.TRIGGER_THRESHOLD_PERCENT)
-    val accentColor by animateColorAsState(
-        targetValue = if (isBelowThreshold) {
-            MaterialTheme.colorScheme.tertiary
-        } else {
-            MaterialTheme.colorScheme.primary
-        },
-        animationSpec = tween(durationMillis = 280),
-        label = "${testTagPrefix}_accent",
-    )
+        (highlightBelowThreshold && thresholdPercent > 0 && percent < thresholdPercent)
+    val accentColor = if (isBelowThreshold) {
+        MaterialTheme.colorScheme.tertiary
+    } else {
+        channelAccent
+    }
 
     var isDragging by remember { mutableStateOf(false) }
     var dragValue by remember(currentVolume) {
         mutableFloatStateOf(currentVolume.toFloat())
     }
     val displayedSliderValue = if (isDragging) dragValue else currentVolume.toFloat()
-    val rawFraction = (displayedSliderValue / maxVolume.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-    val animatedFraction by animateFloatAsState(
-        targetValue = rawFraction,
-        animationSpec = if (isDragging) {
-            spring(stiffness = Spring.StiffnessHigh)
-        } else {
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-        },
-        label = "${testTagPrefix}_fill_fraction",
-    )
-    val thumbScale by animateFloatAsState(
-        targetValue = if (isDragging) 1.18f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "${testTagPrefix}_thumb_scale",
-    )
+    val fraction = (displayedSliderValue / maxVolume.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .neuPressed(
-                cornerRadius = 18.dp,
-                depth = 4.dp,
-                blurRadius = 8.dp,
+                cornerRadius = 15.dp,
+                depth = 3.dp,
+                blurRadius = 6.dp,
+                surfaceColor = androidx.compose.ui.graphics.lerp(neu.surfaceRecessed, channelAccent, 0.04f),
             )
-            .padding(horizontal = 12.dp, vertical = 11.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
             .testTag("${testTagPrefix}_card"),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -318,32 +289,29 @@ private fun NeuVolumeChannelBay(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(28.dp)
                             .neuRaised(
-                                cornerRadius = 11.dp,
+                                cornerRadius = 9.dp,
                                 elevation = 3.dp,
-                                blurRadius = 6.dp,
+                                blurRadius = 5.dp,
+                                surfaceColor = androidx.compose.ui.graphics.lerp(
+                                    neu.surfaceElevated,
+                                    accentColor,
+                                    0.12f,
+                                ),
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        AnimatedContent(
-                            targetState = isZero,
-                            transitionSpec = {
-                                (scaleIn(spring()) + fadeIn()) togetherWith (scaleOut() + fadeOut())
-                            },
-                            label = "${testTagPrefix}_icon",
-                        ) { muted ->
-                            Icon(
-                                imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else icon,
-                                contentDescription = title,
-                                tint = accentColor,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                        Icon(
+                            imageVector = if (isZero) Icons.AutoMirrored.Rounded.VolumeOff else icon,
+                            contentDescription = title,
+                            tint = accentColor,
+                            modifier = Modifier.size(16.dp),
+                        )
                     }
                     Text(
                         text = title,
@@ -352,11 +320,7 @@ private fun NeuVolumeChannelBay(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     if (isBelowThreshold) {
-                        NeuStatusLed(
-                            color = accentColor,
-                            size = 7.dp,
-                            pulsing = true,
-                        )
+                        NeuStatusLed(color = accentColor, size = 6.dp)
                     }
                     if (headerExtra != null) {
                         headerExtra()
@@ -376,12 +340,16 @@ private fun NeuVolumeChannelBay(
                     Box(
                         modifier = Modifier
                             .neuRaised(
-                                cornerRadius = 9.dp,
+                                cornerRadius = 8.dp,
                                 elevation = 2.dp,
-                                blurRadius = 5.dp,
-                                surfaceColor = androidx.compose.ui.graphics.lerp(neu.canvas, accentColor, 0.12f),
+                                blurRadius = 4.dp,
+                                surfaceColor = androidx.compose.ui.graphics.lerp(
+                                    neu.surfaceElevated,
+                                    accentColor,
+                                    0.14f,
+                                ),
                             )
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
                     ) {
                         Text(
                             text = if (isZero) {
@@ -401,7 +369,7 @@ private fun NeuVolumeChannelBay(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 NeuCircleIconButton(
                     onClick = { onVolumeChange(0) },
@@ -413,11 +381,11 @@ private fun NeuVolumeChannelBay(
                         imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
                         contentDescription = stringResource(R.string.volume_set_zero),
                         tint = if (isZero) {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(17.dp),
                     )
                 }
 
@@ -440,21 +408,17 @@ private fun NeuVolumeChannelBay(
                     thumb = {
                         Box(
                             modifier = Modifier
-                                .size(24.dp)
-                                .graphicsLayer {
-                                    scaleX = thumbScale
-                                    scaleY = thumbScale
-                                }
+                                .size(22.dp)
                                 .neuRaised(
-                                    cornerRadius = 12.dp,
+                                    cornerRadius = 11.dp,
                                     elevation = 4.dp,
-                                    blurRadius = 7.dp,
+                                    blurRadius = 6.dp,
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(9.dp)
+                                    .size(8.dp)
                                     .clip(CircleShape)
                                     .background(accentColor),
                             )
@@ -464,11 +428,11 @@ private fun NeuVolumeChannelBay(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(14.dp)
+                                .height(12.dp)
                                 .neuPressed(
-                                    cornerRadius = 7.dp,
-                                    depth = 3.dp,
-                                    blurRadius = 5.dp,
+                                    cornerRadius = 6.dp,
+                                    depth = 2.dp,
+                                    blurRadius = 4.dp,
                                 )
                                 .padding(2.dp),
                             contentAlignment = Alignment.CenterStart,
@@ -479,8 +443,8 @@ private fun NeuVolumeChannelBay(
                                     .fillMaxHeight(),
                             ) {
                                 val trackHeight = size.height
-                                val fillWidth = (size.width * animatedFraction)
-                                    .coerceAtLeast(if (animatedFraction > 0f) trackHeight else 0f)
+                                val fillWidth = (size.width * fraction)
+                                    .coerceAtLeast(if (fraction > 0f) trackHeight else 0f)
                                 if (fillWidth > 0f) {
                                     drawLine(
                                         brush = Brush.horizontalGradient(
@@ -495,13 +459,12 @@ private fun NeuVolumeChannelBay(
                                         cap = StrokeCap.Round,
                                     )
                                 }
-                                // %85 eşik işaretçisi
-                                if (highlightBelowThreshold) {
-                                    val markerX = size.width * (AudioController.TRIGGER_THRESHOLD_PERCENT / 100f)
+                                if (highlightBelowThreshold && thresholdPercent > 0) {
+                                    val markerX = size.width * (thresholdPercent / 100f)
                                     drawLine(
-                                        color = Color.White.copy(alpha = 0.58f),
-                                        start = Offset(markerX, 1.dp.toPx()),
-                                        end = Offset(markerX, size.height - 1.dp.toPx()),
+                                        color = neu.surfaceElevated.copy(alpha = 0.85f),
+                                        start = Offset(markerX, 0.5.dp.toPx()),
+                                        end = Offset(markerX, size.height - 0.5.dp.toPx()),
                                         strokeWidth = 1.5.dp.toPx(),
                                         cap = StrokeCap.Round,
                                     )
@@ -515,18 +478,18 @@ private fun NeuVolumeChannelBay(
                     onClick = { onVolumeChange(maxVolume) },
                     enabled = currentVolume < maxVolume,
                     size = 48.dp,
-                    tintGlow = if (currentVolume < maxVolume) MaterialTheme.colorScheme.primary else null,
+                    tintGlow = if (currentVolume < maxVolume) channelAccent else null,
                     modifier = Modifier.testTag("${testTagPrefix}_max_button"),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                         contentDescription = stringResource(R.string.volume_set_max),
                         tint = if (currentVolume < maxVolume) {
-                            MaterialTheme.colorScheme.primary
+                            channelAccent
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                         },
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(17.dp),
                     )
                 }
             }
