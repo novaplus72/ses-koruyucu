@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -95,16 +97,15 @@ fun DelaySelectorCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("delay_selector_card"),
-        cornerRadius = 22.dp,
-        elevation = 6.dp,
+        cornerRadius = 24.dp,
+        elevation = 7.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // 1. Kompakt Tetikleme Eşiği Seçici (Amber vurgu)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -134,6 +135,11 @@ fun DelaySelectorCard(
                             cornerRadius = 10.dp,
                             depth = 2.dp,
                             blurRadius = 4.dp,
+                            surfaceColor = androidx.compose.ui.graphics.lerp(
+                                neu.surfaceRecessed,
+                                neu.thresholdAccent,
+                                0.12f,
+                            ),
                         )
                         .padding(horizontal = 9.dp, vertical = 4.dp),
                 ) {
@@ -160,32 +166,33 @@ fun DelaySelectorCard(
             ) {
                 THRESHOLD_PRESETS.forEach { preset ->
                     val label = preset.label ?: stringResource(R.string.threshold_zero_preset)
-                    NeuRuleChip(
+                    NeuGradientRuleChip(
                         label = label,
                         selected = selectedThresholdPercent == preset.percent,
-                        accentColor = neu.thresholdAccent,
+                        gradStart = neu.thresholdAccent,
+                        gradEnd = neu.thresholdGradEnd,
                         onClick = { onSelectThreshold(preset.percent) },
                         modifier = Modifier.testTag("threshold_chip_${preset.percent}"),
                     )
                 }
 
-                NeuRuleChip(
+                NeuGradientRuleChip(
                     label = if (!isThresholdPreset) {
                         "%$selectedThresholdPercent"
                     } else {
                         stringResource(R.string.delay_custom_button)
                     },
                     selected = !isThresholdPreset,
-                    accentColor = neu.thresholdAccent,
+                    gradStart = neu.thresholdAccent,
+                    gradEnd = neu.thresholdGradEnd,
                     leadingIcon = Icons.Rounded.Edit,
                     onClick = { showCustomThresholdDialog = true },
                     modifier = Modifier.testTag("threshold_chip_custom"),
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
 
-            // 2. Kompakt Geri Sayım Süresi Seçici (Mavi vurgu)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -215,6 +222,11 @@ fun DelaySelectorCard(
                             cornerRadius = 10.dp,
                             depth = 2.dp,
                             blurRadius = 4.dp,
+                            surfaceColor = androidx.compose.ui.graphics.lerp(
+                                neu.surfaceRecessed,
+                                neu.delayAccent,
+                                0.12f,
+                            ),
                         )
                         .padding(horizontal = 9.dp, vertical = 4.dp),
                 ) {
@@ -239,23 +251,25 @@ fun DelaySelectorCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DELAY_PRESETS.forEach { preset ->
-                    NeuRuleChip(
+                    NeuGradientRuleChip(
                         label = preset.label,
                         selected = selectedDelaySeconds == preset.seconds,
-                        accentColor = neu.delayAccent,
+                        gradStart = neu.delayAccent,
+                        gradEnd = neu.delayGradEnd,
                         onClick = { onSelectDelay(preset.seconds) },
                         modifier = Modifier.testTag("delay_chip_${preset.seconds}"),
                     )
                 }
 
-                NeuRuleChip(
+                NeuGradientRuleChip(
                     label = if (!isDelayPreset) {
                         formatReadableTurkishDuration(selectedDelaySeconds)
                     } else {
                         stringResource(R.string.delay_custom_button)
                     },
                     selected = !isDelayPreset,
-                    accentColor = neu.delayAccent,
+                    gradStart = neu.delayAccent,
+                    gradEnd = neu.delayGradEnd,
                     leadingIcon = Icons.Rounded.Edit,
                     onClick = { showCustomDelayDialog = true },
                     modifier = Modifier.testTag("delay_chip_custom"),
@@ -289,58 +303,57 @@ fun DelaySelectorCard(
 }
 
 @Composable
-private fun NeuRuleChip(
+private fun NeuGradientRuleChip(
     label: String,
     selected: Boolean,
-    accentColor: Color,
+    gradStart: Color,
+    gradEnd: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
 ) {
-    val neu = LocalNeumorphicColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val labelColor = if (selected) accentColor else MaterialTheme.colorScheme.onSurface
+    val labelColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
 
-    val chipModifier = if (selected || isPressed) {
-        Modifier.neuPressed(
-            cornerRadius = 12.dp,
-            depth = 2.dp,
-            blurRadius = 5.dp,
-            surfaceColor = if (selected) {
-                androidx.compose.ui.graphics.lerp(neu.surfaceRecessed, accentColor, 0.12f)
-            } else {
-                neu.surfaceRecessed
-            },
-        )
-    } else {
-        Modifier.neuRaised(
-            cornerRadius = 12.dp,
-            elevation = 3.dp,
-            blurRadius = 6.dp,
-        )
+    val chipModifier = when {
+        selected -> Modifier
+            .neuRaised(
+                cornerRadius = 14.dp,
+                elevation = 3.dp,
+                blurRadius = 8.dp,
+                surfaceColor = gradEnd,
+                accentBorder = gradEnd,
+            )
+            .clip(RoundedCornerShape(14.dp))
+            .background(Brush.horizontalGradient(listOf(gradStart, gradEnd)))
+
+        isPressed -> Modifier
+            .neuPressed(cornerRadius = 14.dp, depth = 2.dp, blurRadius = 5.dp)
+            .clip(RoundedCornerShape(14.dp))
+
+        else -> Modifier
+            .neuRaised(cornerRadius = 14.dp, elevation = 3.dp, blurRadius = 7.dp)
+            .clip(RoundedCornerShape(14.dp))
     }
 
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
             .then(chipModifier)
-            .clip(RoundedCornerShape(12.dp))
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = accentColor),
+                indication = ripple(color = if (selected) Color.White else gradStart),
                 onClick = onClick,
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            if (selected) {
-                NeuStatusLed(color = accentColor, size = 6.dp)
-            } else if (leadingIcon != null) {
+            if (!selected && leadingIcon != null) {
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
@@ -351,6 +364,7 @@ private fun NeuRuleChip(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 color = labelColor,
             )
         }

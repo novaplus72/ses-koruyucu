@@ -19,6 +19,7 @@ data class UserPreferences(
     val monitorMediaEnabled: Boolean = true,
     val delaySeconds: Int = DEFAULT_DELAY_SECONDS,
     val thresholdPercent: Int = DEFAULT_THRESHOLD_PERCENT,
+    val darkModeOverride: Boolean? = null,
 ) {
     companion object {
         const val DEFAULT_DELAY_SECONDS = 300 // 5 dakika
@@ -45,6 +46,7 @@ class SettingsRepository(private val context: Context) {
         val MONITOR_MEDIA_ENABLED = booleanPreferencesKey("monitor_media_enabled")
         val DELAY_SECONDS = intPreferencesKey("delay_seconds")
         val THRESHOLD_PERCENT = intPreferencesKey("threshold_percent")
+        val DARK_MODE_OVERRIDE = booleanPreferencesKey("dark_mode_override")
 
         val COUNTDOWN_TARGET_WALL_MS = longPreferencesKey("countdown_target_wall_ms")
         val COUNTDOWN_TOTAL_SECONDS = intPreferencesKey("countdown_total_seconds")
@@ -62,6 +64,7 @@ class SettingsRepository(private val context: Context) {
                 .coerceIn(MIN_DELAY_SECONDS, MAX_DELAY_SECONDS),
             thresholdPercent = (prefs[Keys.THRESHOLD_PERCENT] ?: UserPreferences.DEFAULT_THRESHOLD_PERCENT)
                 .coerceIn(MIN_THRESHOLD_PERCENT, MAX_THRESHOLD_PERCENT),
+            darkModeOverride = prefs[Keys.DARK_MODE_OVERRIDE],
         )
     }
 
@@ -90,6 +93,12 @@ class SettingsRepository(private val context: Context) {
         val clamped = percent.coerceIn(MIN_THRESHOLD_PERCENT, MAX_THRESHOLD_PERCENT)
         context.dataStore.edit { prefs ->
             prefs[Keys.THRESHOLD_PERCENT] = clamped
+        }
+    }
+
+    suspend fun setDarkModeEnabled(dark: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.DARK_MODE_OVERRIDE] = dark
         }
     }
 

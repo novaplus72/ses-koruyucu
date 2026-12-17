@@ -26,12 +26,22 @@ data class NeumorphicColors(
     val successContainer: Color,
     val warningAccent: Color,
     val warningContainer: Color,
+    val primaryGradStart: Color,
+    val primaryGradEnd: Color,
     val ringAccent: Color,
+    val ringGradEnd: Color,
     val notificationAccent: Color,
+    val notificationGradEnd: Color,
     val alarmAccent: Color,
+    val alarmGradEnd: Color,
     val mediaAccent: Color,
+    val mediaGradEnd: Color,
     val delayAccent: Color,
+    val delayGradEnd: Color,
     val thresholdAccent: Color,
+    val thresholdGradEnd: Color,
+    val successGradStart: Color,
+    val successGradEnd: Color,
 )
 
 private val LightNeumorphicColors = NeumorphicColors(
@@ -40,17 +50,27 @@ private val LightNeumorphicColors = NeumorphicColors(
     surfaceRecessed = NeuLightSurfaceRecessed,
     lightShadow = NeuLightHighlight,
     darkShadow = NeuLightShadow,
-    borderSpecularity = NeuLightHighlight.copy(alpha = 0.92f),
+    borderSpecularity = NeuLightHighlight.copy(alpha = 0.95f),
     successAccent = EmeraldSuccess,
     successContainer = EmeraldSuccessContainer,
     warningAccent = WarningAmber,
     warningContainer = WarningAmberContainer,
-    ringAccent = RingIndigo,
-    notificationAccent = NotifCyan,
-    alarmAccent = AlarmRose,
-    mediaAccent = MediaViolet,
-    delayAccent = DelayBlue,
-    thresholdAccent = ThresholdAmber,
+    primaryGradStart = PrimaryGradStart,
+    primaryGradEnd = PrimaryGradEnd,
+    ringAccent = RingGradStart,
+    ringGradEnd = RingGradEnd,
+    notificationAccent = NotifGradStart,
+    notificationGradEnd = NotifGradEnd,
+    alarmAccent = AlarmGradStart,
+    alarmGradEnd = AlarmGradEnd,
+    mediaAccent = MediaGradStart,
+    mediaGradEnd = MediaGradEnd,
+    delayAccent = DelayGradStart,
+    delayGradEnd = DelayGradEnd,
+    thresholdAccent = ThresholdGradStart,
+    thresholdGradEnd = ThresholdGradEnd,
+    successGradStart = SuccessGradStart,
+    successGradEnd = SuccessGradEnd,
 )
 
 private val DarkNeumorphicColors = NeumorphicColors(
@@ -59,17 +79,27 @@ private val DarkNeumorphicColors = NeumorphicColors(
     surfaceRecessed = NeuDarkSurfaceRecessed,
     lightShadow = NeuDarkHighlight,
     darkShadow = NeuDarkShadow,
-    borderSpecularity = NeuDarkHighlight.copy(alpha = 0.68f),
+    borderSpecularity = NeuDarkHighlight.copy(alpha = 0.72f),
     successAccent = DarkEmeraldSuccess,
     successContainer = DarkEmeraldSuccessContainer,
     warningAccent = DarkWarningAmber,
     warningContainer = DarkWarningAmberContainer,
-    ringAccent = DarkRingIndigo,
-    notificationAccent = DarkNotifCyan,
-    alarmAccent = DarkAlarmRose,
-    mediaAccent = DarkMediaViolet,
-    delayAccent = DarkDelayBlue,
-    thresholdAccent = DarkThresholdAmber,
+    primaryGradStart = DarkPrimaryGradStart,
+    primaryGradEnd = DarkPrimaryGradEnd,
+    ringAccent = DarkRingGradStart,
+    ringGradEnd = DarkRingGradEnd,
+    notificationAccent = DarkNotifGradStart,
+    notificationGradEnd = DarkNotifGradEnd,
+    alarmAccent = DarkAlarmGradStart,
+    alarmGradEnd = DarkAlarmGradEnd,
+    mediaAccent = DarkMediaGradStart,
+    mediaGradEnd = DarkMediaGradEnd,
+    delayAccent = DarkDelayGradStart,
+    delayGradEnd = DarkDelayGradEnd,
+    thresholdAccent = DarkThresholdGradStart,
+    thresholdGradEnd = DarkThresholdGradEnd,
+    successGradStart = DarkSuccessGradStart,
+    successGradEnd = DarkSuccessGradEnd,
 )
 
 val LocalNeumorphicColors = staticCompositionLocalOf { LightNeumorphicColors }
@@ -89,7 +119,7 @@ private val DarkColorScheme = darkColorScheme(
     onTertiaryContainer = OnDarkCoralTertiaryContainer,
     background = NeuDarkCanvas,
     onBackground = DarkOnSurface,
-    surface = NeuDarkCanvas,
+    surface = NeuDarkSurfaceElevated,
     onSurface = DarkOnSurface,
     surfaceVariant = NeuDarkSurfaceRecessed,
     onSurfaceVariant = DarkOnSurfaceVariant,
@@ -131,7 +161,9 @@ fun SesKoruyucuTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
 

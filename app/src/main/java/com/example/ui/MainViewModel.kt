@@ -37,6 +37,7 @@ data class MainUiState(
     val monitorMediaEnabled: Boolean = true,
     val delaySeconds: Int = UserPreferences.DEFAULT_DELAY_SECONDS,
     val thresholdPercent: Int = UserPreferences.DEFAULT_THRESHOLD_PERCENT,
+    val darkModeOverride: Boolean? = null,
     val volumeSnapshot: VolumeSnapshot = VolumeSnapshot(),
     val isServiceRunning: Boolean = false,
     val isCountdownActive: Boolean = false,
@@ -96,6 +97,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             monitorMediaEnabled = prefs.monitorMediaEnabled,
             delaySeconds = prefs.delaySeconds,
             thresholdPercent = prefs.thresholdPercent,
+            darkModeOverride = prefs.darkModeOverride,
             volumeSnapshot = effectiveSnapshot,
             isServiceRunning = serviceState.isServiceRunning,
             isCountdownActive = serviceState.isCountdownActive && prefs.autoRestoreEnabled,
@@ -181,6 +183,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsRepository.setThresholdPercent(percent)
             notifyServiceRefresh()
+        }
+    }
+
+    fun setDarkModeEnabled(dark: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setDarkModeEnabled(dark)
         }
     }
 

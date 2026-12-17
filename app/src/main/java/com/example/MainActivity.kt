@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
@@ -32,8 +33,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            SesKoruyucuTheme {
-                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val isDarkTheme = uiState.darkModeOverride ?: systemDark
+
+            SesKoruyucuTheme(darkTheme = isDarkTheme) {
                 val lifecycleOwner = LocalLifecycleOwner.current
 
                 val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -56,6 +60,8 @@ class MainActivity : ComponentActivity() {
 
                 MainScreen(
                     uiState = uiState,
+                    isDarkTheme = isDarkTheme,
+                    onToggleTheme = { viewModel.setDarkModeEnabled(!isDarkTheme) },
                     onToggleAutoRestore = viewModel::setAutoRestoreEnabled,
                     onToggleMonitorMedia = viewModel::setMonitorMediaEnabled,
                     onSelectDelay = viewModel::setDelaySeconds,
